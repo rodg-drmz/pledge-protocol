@@ -405,7 +405,7 @@ body[data-page="protection"] :is(#hero,#process,#catalog) {display:none}
 #create [aria-invalid="true"] { border-color: #f9adbc; }
 #create #meetup-schedule-hint.invalid { color: #f9adbc; }
 
-.catalog-actions,.form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 #create{width:min(610px,94vw)}
 #create .content,#pledge-guide .content,#faucet .content{padding:clamp(20px,4vw,32px)}
 #create form,#create fieldset{display:block;margin:0}
@@ -424,9 +424,12 @@ body[data-page="protection"] :is(#hero,#process,#catalog) {display:none}
 #pledge-guide summary{color:#f4edff;font-weight:600;cursor:pointer}
 #pledge-guide details p{line-height:1.6;color:var(--muted)}
 #faucet .form-actions{margin:16px 0}
-@media(max-width:480px){#create .create-fields{grid-template-columns:minmax(0,1fr)}.catalog-actions{gap:8px}}
+@media(max-width:480px){#create .create-fields{grid-template-columns:minmax(0,1fr)}}
 
-#create .content h2{margin-bottom:18px}
+#create .create-heading{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:clamp(6px,1.5vw,12px);margin-bottom:20px}
+#create-title{margin:0;padding:0;font-size:clamp(20px,4vw,26px);line-height:1.15}
+#create .create-heading .secondary{width:auto;margin:0;padding:8px 12px;font-size:13px;white-space:nowrap}
+#create .create-heading .close{position:static;display:grid;place-items:center}
 #faucet {max-width:min(440px,calc(100vw - 32px))}
 #faucet .content > p {line-height:1.55}
 #fund-kind,#fund-state {color:var(--muted);font-size:.9rem}
