@@ -9,12 +9,15 @@ const phases={confirmable:"Ready for host confirmation",returnable:"Awaiting ref
   confirmed:"Paid to host",cancelled:"Cancelled · funds returned",returned:"Funds returned",unavailable:"Checking on-chain status"}
 
 export function meetupProgress(p) {
-  const t=p.terms, seats=t.threshold==="attendance", value=seats?p.seats:p.gross/1e6
-  const unit=seats?"seats":meetupCurrency(t)
-  const status=p.phase==="open"?(p.qualifies?"Goal reached · registration open":(t.target-value)+" more "+unit+" needed"):phases[p.phase]
-  return `<div class="meetup-progress"><div><b>${value} / ${t.target} ${unit}</b><span>${status}</span></div>
-    <progress aria-label="Meetup goal" value="${Math.min(value,t.target)}" max="${t.target}"></progress>
-    <small>${p.seats} of ${t.capacity} seats pledged · ${p.gross/1e6} ${meetupCurrency(t)} pledged</small></div>`
+  const t=p.terms, attendance=t.threshold==="attendance", funds=p.gross/1e6, currency=meetupCurrency(t)
+  const current=attendance?p.seats:funds, open=p.phase==="open"
+  const remaining=t.capacity-p.seats, seats=n=>n+" "+(n===1?"seat":"seats")
+  const status=open?(p.qualifies?"Minimum met":attendance?seats(t.target-p.seats)+" to reach minimum":(t.target-funds)+" "+currency+" to reach goal"):phases[p.phase]
+  const available=open?(remaining===0?"All seats reserved":seats(remaining)+" available"):"Registration closed"
+  return `<div class="meetup-progress"><div><b>${attendance?seats(p.seats)+" pledged":funds+" "+currency+" pledged"}</b><span>${status}</span></div>
+    <progress aria-label="${attendance?"Attendance minimum":"Funding goal"}" value="${Math.min(current,t.target)}" max="${t.target}"></progress>
+    <small>${attendance?seats(t.target)+" minimum":"Goal of "+t.target+" "+currency+" · "+seats(p.seats)+" pledged"} · Capacity ${seats(t.capacity)}<br>${available}${attendance?" · "+funds+" "+currency+" pledged":""}</small></div>`
+
 }
 
 export function meetupDetails(p,connected,{esc,stamp,inviteControls,contract}) {

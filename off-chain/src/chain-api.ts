@@ -1,3 +1,4 @@
+import {formatToken,tokenUnits} from "./meetup-currency.js";
 import {Faucet} from "./faucet.js";
 import {join} from "node:path";
 import {isMeetupAction} from "./meetup.js";
@@ -112,6 +113,14 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
         collateralAmount:new core.Value(amount).toCbor(),
       }));return;
     }
+    if(action!=="refund" && TxBuildError.is(e,"INSUFFICIENT_FUNDS")){
+      const {unit,available,required,missing}=e.details;
+      const currency=unit==="lovelace"?"tADA":Object.entries(tokenUnits).find(([,id])=>id===unit)?.[0];
+      const error=currency?
+        `This transaction needs ${formatToken(String(required))} ${currency}. Your wallet has ${formatToken(String(available))} ${currency} available for it. Add ${formatToken(String(missing))} ${currency} and try again.`:
+        "Your wallet needs more of the selected asset. Check the event currency and refresh.";
+      res.writeHead(400).end(JSON.stringify({error}));return;
+    }
     const error=e instanceof UserError?e.message:
       faucetActions.includes(action)?"The faucet is temporarily unavailable. Refresh to check your claim.":
       action==="submit"?"Submission not verified. Check the transaction hash before retrying.":
@@ -119,6 +128,7 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
       action==="refund" && TxBuildError.is(e,"INSUFFICIENT_FUNDS")?"The wallet inputs available for network fees are insufficient. The full deposit is reserved for its owner.":
       action==="refund" && TxBuildError.is(e)?"Recovery review failed during transaction building ("+e.code+"). No transaction was submitted.":
       action==="refund"?"Could not prepare the recovery review. Refresh availability and retry. No transaction was submitted.":
+      action==="join"?"Couldn’t prepare your seat deposit. Refresh the pledge and your wallet, then try again.":
       action==="status"?"Cannot read Preprod. Check your Ogmios 6 port, key and connection.":
       "Cannot build. Check Demeter, wallet funds, separate ADA collateral and the current group.";
     res.writeHead(400).end(JSON.stringify({error}));

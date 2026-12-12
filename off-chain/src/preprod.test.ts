@@ -100,7 +100,7 @@ describe("Preprod interface",()=>{
     const source="addr_test1qpvhlhdcfe4dpvygz5ewxl6h7a5gz5rplku57m7q47nkh9478vvu4c5ak2w2wv4hs832afq7y9lhm9du34q4rzxcymuslukqu0";
     expect(resolveNativeScriptHash({type:"sig",keyHash:deserializeAddress(source).pubKeyHash})).toBe(demoPolicyId);
   });
-  it("funds a 10 tADA seat from one faucet claim and preserves the receipt after restart",async()=>{
+  it("funds a Meetup seat plus hosting and joining Pottery from one starter pack",async()=>{
     const dir=mkdtempSync(join(tmpdir(),"pledge-faucet-"));
     try{
       const {provider,rows,app,payer}=testLedger(dir);
@@ -112,9 +112,9 @@ describe("Preprod interface",()=>{
       await wallet.init();
       const address=await wallet.getChangeAddress(), hex=core.Address.fromBech32(address).toBytes();
       rows.push({input:{txHash:"b1".repeat(32),outputIndex:0},output:{address:source,amount:[
-        {unit:"lovelace",quantity:"22999999"}]}});
+        {unit:"lovelace",quantity:"41999999"}]}});
       expect((await faucet.status()).available.pack).toBe(false);
-      rows[0].output.amount[0].quantity="23000000";
+      rows[0].output.amount[0].quantity="42000000";
       vi.setSystemTime(Date.now()+16000);
       expect((await faucet.status()).available.pack).toBe(true);
       await expect(faucet.claim("61"+"ab".repeat(28))).rejects.toThrow(/Preprod wallet/);
@@ -136,7 +136,7 @@ describe("Preprod interface",()=>{
 
       const returns=rows.filter(r=>r.input.txHash===result.hash && r.output.address===address);
       expect(returns).toHaveLength(3);
-      expect(returns.map(r=>r.output.amount.find(a=>a.unit==="lovelace")?.quantity)).toEqual(["2000000","5000000","14000000"]);
+      expect(returns.map(r=>r.output.amount.find(a=>a.unit==="lovelace")?.quantity)).toEqual(["2000000","5000000","33000000"]);
       expect(returns[0].output.amount.filter(a=>a.unit!=="lovelace").map(a=>a.unit).sort()).toEqual(Object.values(demoAssetNames).map(name=>policy+name).sort());
       expect(returns[0].output.amount.filter(a=>a.unit!=="lovelace").every(a=>a.quantity==="50000000")).toBe(true);
       const restarted=new Faucet(provider,dir);
@@ -166,6 +166,35 @@ describe("Preprod interface",()=>{
       const meetup=(await app.status()).meetups.find(m=>m.hash===parent);
       expect(meetup).toMatchObject({seats:2,gross:20000000});
       expect(rows).toContainEqual(returns[1]);
+
+      await host("fundFees",{feeContract:"party"});
+      const terms={title:"Pottery Workshop",place:"North Park",category:"Art",price:12,capacity:4,
+        closes,early:closes+3600000,late:closes+7200000};
+      // Some mobile wallets omit their reserved collateral from regular spending inputs.
+      const spendable=()=>rows.filter(r=>r.output.address===address && r!==returns[1]).map(r=>core.toTxUnspentOutput(r).toCbor());
+      const launch=await app.prepare({action:"create",address:hex,utxos:spendable(),terms} as never);
+      await app.submit({ticket:launch.ticket,witnesses:await wallet.signTxWitnesses(launch.tx)} as never);
+      const either={action:"join",parent:launch.hash,address:hex,choices:["early","late"],quantity:1,together:true};
+      const pledge=await app.prepare({...either,utxos:spendable()} as never);
+      expect(pledge.outputs.find(o=>o.label==="deposit0")?.lovelace).toBe("12000000");
+      await app.submit({ticket:pledge.ticket,witnesses:await wallet.signTxWitnesses(pledge.tx)} as never);
+      expect((await app.status()).plans.find(p=>p.hash===launch.hash)?.seats[0]).toMatchObject({choices:["early","late"],quantity:1});
+      expect(rows).toContainEqual(returns[1]);
+
+      // A second guest holds their spending ADA alongside native tokens.
+      await payer(592);
+      const guestRows=rows.filter(r=>r.input.txHash===String(592).padStart(64,"0"));
+      const mixed=guestRows[0], plain=guestRows[1];
+      mixed.output.amount=[{unit:"lovelace",quantity:"7398529"},{unit:policy+demoAssetNames["Demo tUSDM"],quantity:"10000000"}];
+      plain.output.amount[0].quantity="5000000";
+      const mixedRequest=()=>({...either,address:core.Address.fromBech32(mixed.output.address).toBytes(),
+        utxos:[plain,mixed].map(r=>core.toTxUnspentOutput(r).toCbor())});
+      await expect(app.prepare(mixedRequest() as never)).rejects.toMatchObject({code:"INSUFFICIENT_FUNDS"});
+      mixed.output.amount[0].quantity="20000000";
+      const mixedDraft=await app.prepare(mixedRequest() as never);
+      expect(mixedDraft.outputs.find(o=>o.change)?.assets).toContainEqual({unit:policy+demoAssetNames["Demo tUSDM"],quantity:"10000000"});
+      expect(mixedDraft.outputs.find(o=>o.label==="deposit0")?.assets).toEqual([]);
+
     }finally{rmSync(dir,{recursive:true,force:true})}
   });
   it.each(["tUSDCx","Demo tUSDCx","Demo tUSDM","Demo tiUSD"] as const)("settles and refunds a Meetup in %s",async(currency)=>{

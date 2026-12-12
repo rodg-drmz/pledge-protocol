@@ -6,8 +6,8 @@ import {demoAssetNames,demoPolicyId} from "./meetup-currency.js";
 import {UserError, walletAddress} from "./preprod.js";
 
 const day=86400000, lifetime=240000, dailyLimit=20, ada=1_000_000n, drop=50n*ada;
-// Keep collateral and the full 10 tADA seat plus fees in distinct ADA-only outputs.
-const tokenAda=2n*ada, collateralAda=5n*ada, spendingAda=14n*ada;
+// Cover a two-date launch and a 25 tADA seat plus fees, with separate collateral.
+const tokenAda=2n*ada, collateralAda=5n*ada, spendingAda=33n*ada;
 const minimumStock=tokenAda+collateralAda+spendingAda+2n*ada;
 type Receipt={owner:string;hash:string;created:number;confirmed:boolean;accepted:boolean;inputs:UTxO["input"][]};
 function requireClaim(ok:unknown,message:string):asserts ok {if(!ok)throw new UserError(message);}

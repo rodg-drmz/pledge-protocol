@@ -126,7 +126,7 @@
 <p id="status" role="status"></p>
 <dialog id="faucet" aria-labelledby="funds-title"><button class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
 <div class="content"><h2 id="funds-title">Get test funds</h2>
-<p>Get 21 tADA and 50 each of Pledge’s demo tUSDM, tUSDCx and tiUSD.</p>
+<p>Get 40 tADA and 50 each of Pledge’s demo tUSDM, tUSDCx and tiUSD.</p>
 <p id="fund-kind">For testing on Cardano Preprod. One pack per wallet every 24 hours.</p>
 <div class="form-actions"><button class="primary" data-action="claim-funds" disabled>Claim test funds</button></div>
 <p id="fund-state" role="status" aria-live="polite"></p>
@@ -174,9 +174,9 @@
 <div class="form-actions"><button class="primary">Review pledge</button><button type="button" class="quiet" data-action="guide">Pledge guide</button></div>
 </form></div></dialog>
 <dialog id="review" aria-labelledby="review-title"><div class="content">
+<button type="button" class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
 <h2 id="review-title">Review on Preprod</h2><div id="summary"></div>
-<p>Check the recipients, amounts and fee in your wallet before signing.</p>
-<button class="primary" data-action="sign">Sign in wallet and submit</button>
-<button class="secondary" data-action="cancel">Cancel</button>
+<div class="review-actions"><button class="quiet" data-action="cancel">Back</button>
+<button class="primary" data-action="sign">Sign in wallet</button></div>
 </div></dialog>
 </body></html>

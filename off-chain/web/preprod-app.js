@@ -1,4 +1,5 @@
-import {formatToken,meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency.ts"
+import {transactionReview,renderTransactionReview} from "./review.js"
+import {meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency.ts"
 import {meetupTemplate,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
 import {defaultCapacity, minCapacity, maxCapacity} from "../src/match.ts"
 import {sessionPayout} from "../src/plans.ts"
@@ -595,10 +596,6 @@ function payoutCopy(price,capacity) {
   const {gross,fee,host,withReserve}=sessionPayout(price,capacity)
   return `${capacity} deposits total ${gross} tADA. Pledge earns 1% (${fee.toFixed(2)} tADA). The host earns ${host.toFixed(2)} tADA and receives the full 3 tADA reserve back, for ${withReserve.toFixed(2)} tADA in total. Network fees are separate.`
 }
-function formatReviewAsset(asset) {
-  const currency=Object.keys(tokenUnits).find(c=>tokenUnits[c]===asset.unit)
-  return currency?" + "+formatToken(asset.quantity)+" "+currency:" + "+esc(asset.quantity)+" × "+esc(asset.unit)
-}
 function hostPayout() {
   const hint=$("#create-connection")
   hint.hidden=!ledger || ledger.feeBps===100
@@ -672,16 +669,9 @@ async function prepare(data) {
   if(isStableCurrency(selectedCurrency) && draft.settlementAsset!==tokenUnits[selectedCurrency])
     throw Error("This coordinator could not verify the selected Preprod asset. Refresh before reviewing again.")
   review={...draft,parent:data.parent}
-  const isJoin=data.action==="join" && plan
-  const meetupTitles={meetupCreate:"Review Meetup launch",meetupJoin:data.quantity===0?"Review sponsorship":"Review seat pledge",meetupCancel:"Cancel Meetup and refund everyone?",meetupReturn:"Review refunds to everyone",meetupConfirm:"Confirm Meetup and pay the host?"}
-  $("#review-title").textContent=meetupTitles[data.action]??(isJoin?"Review your deposit":data.action==="create"?"Review reserves for "+data.terms.title:data.action==="settle"?"Review the host payout":data.action==="refund"?"Review your recovery":"Review on Preprod")
-  $("#summary").innerHTML=`${isJoin?`<div class="my-deposit"><b>${esc(plan.terms.title)} · ${data.quantity*plan.terms.price} tADA</b>
-    <span>${choiceLabel[choiceOf(data.choices)]} · ${seatLabel(data.quantity)}${data.quantity>1?(data.together?" together":" · may be assigned separately"):""}</span></div>
-    <p>${data.quantity>1?(data.together?"Your whole party must go to the same session.":"Each seat can settle independently."):"This deposit can pay for one seat."} A session needs all ${plan.terms.capacity??defaultCapacity} seats funded before ${stamp(plan.terms.closes)}. The host then arranges the booking. You can reclaim any unused deposits after the deadline.</p>
-    <details><summary>Verify transaction terms</summary><p>${esc(review.summary)}</p></details>`:`<p>${esc(review.summary)}</p>`}
-    <p>Network fee <b>${money(review.fee)}</b><br>Collateral at risk on script failure <b>${money(review.collateral)}</b></p>
-    ${review.outputs.map(o=>`<p><b>${o.change?"Change":"Output"} · ${money(o.lovelace)}${(o.assets??[]).map(a=>formatReviewAsset(a)).join("")}</b><br>${esc(o.address)}</p>`).join("")}
-    <details><summary>Unsigned transaction ID</summary>${review.hash}</details>`
+  const view=transactionReview(data,plan,review,stamp)
+  $("#review-title").textContent=view.title
+  $("#summary").innerHTML=renderTransactionReview(review,view,esc)
   show("review")
 }
 async function sign() {

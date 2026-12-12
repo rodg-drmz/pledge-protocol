@@ -2,7 +2,7 @@ import {tokenUnits,meetupCurrency,isStableCurrency,type StableCurrency} from "./
 import {randomUUID} from "node:crypto";
 import {mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync} from "node:fs";
 import {applyParamsToScript,collateral,core,deserializeAddress,getUtxoMinLovelace,guard,mConStr0,mConStr1,mConStr2,output,
-  referenceInput,resolvePlutusScriptAddress,spend,TxBuilder,toUtxo,validity,type BuiltTx,type UTxO} from "@meshsdk/core";
+  referenceInput,resolvePlutusScriptAddress,spend,TxBuilder,TxBuildError,toUtxo,validity,type BuiltTx,type UTxO} from "@meshsdk/core";
 import {bundledBlueprint,findValidator,LANGUAGE_VERSION} from "./contract.js";
 import {Demeter} from "./demeter.js";
 import {defaultCapacity,minCapacity,maxCapacity,validCapacity,matchSessions,openings,type Session} from "./match.js";
@@ -212,17 +212,17 @@ export class Pilot {
     const minimum=getUtxoMinLovelace({address,amount:[{unit:"lovelace",quantity:fee.toString()}]},coinsPerUtxoSize);
     return fee>=minimum;
   }
-  private async walletInputs(cbors:string[], token?:string){
+  private async walletInputs(cbors:string[], token?:string, allowMixed=false){
     const candidates=cbors.flatMap(c=>{
       check(typeof c==="string","Invalid wallet input.");
       try{
         const input=toUtxo(c);
-        return (Object.keys(input.value).length===1 || (token && token in input.value)) && !input.datum && !input.script?[input]:[];
+        return (allowMixed || Object.keys(input.value).length===1 || (token && token in input.value)) && !input.datum && !input.script?[input]:[];
       }catch{return [];} // An unsupported output cannot fund this transaction.
     });
     const funding=await this.provider.byRef(candidates.map(({txHash,outputIndex})=>({txHash,outputIndex})));
     return funding.filter(u=>candidates.some(x=>id(x)===id(u.input)&&x.address===u.output.address)
-      &&((u.output.amount.length===1&&u.output.amount[0].unit==="lovelace") || (token && u.output.amount.some(a=>a.unit===token)))&&!u.output.plutusData&&!u.output.dataHash);
+      &&(allowMixed || (u.output.amount.length===1&&u.output.amount[0].unit==="lovelace") || (token && u.output.amount.some(a=>a.unit===token)))&&!u.output.plutusData&&!u.output.dataHash);
   }
   private async reservedCollateral(cbors:string[]=[]){
     check(Array.isArray(cbors)&&cbors.length<=3,"The wallet returned an unexpected collateral selection.");
@@ -237,8 +237,8 @@ export class Pilot {
     const currency=isMeetupAction(req.action)?meetupCurrency(req.action==="meetupCreate"?req.meetupTerms:
       parentMeetup && "kind" in parentMeetup.terms?parentMeetup.terms:undefined):"tADA";
     const token=isStableCurrency(currency)?tokenUnits[currency]:undefined;
-    const eligible=await this.walletInputs(req.utxos,token);
-    check(eligible.length,token?`No eligible Preprod funds. Check your wallet for test ADA and ${currency}.`:"No ADA-only wallet inputs found on Preprod. Check the wallet network and funding.");
+    const eligible=await this.walletInputs(req.utxos,token,req.action==="join");
+    check(eligible.length,req.action==="join"?"No spendable Preprod funds found. Refresh your wallet or add test ADA.":token?`No eligible Preprod funds. Check your wallet for test ADA and ${currency}.`:"No ADA-only wallet inputs found on Preprod. Check the wallet network and funding.");
     const reserved=await this.reservedCollateral(req.collateralUtxos);
     const reservedRefs=new Set(reserved.map(u=>id(u.input)));
     const funding=eligible.filter(u=>!reservedRefs.has(id(u.input)));
@@ -362,11 +362,21 @@ export class Pilot {
           event.together=together;
           const perOutput=together?quantity:1;
           labels=Array.from({length:together?1:quantity},(_,i)=>"deposit"+i);
-          built=await builder.build([
+          const parts=[
             ...chosen.map((r,i)=>referenceInput({label:"session"+i,utxo:live.get(id(r))!})),
             ...labels.map(label=>output({label,address:planEscrow,value:{lovelace:price*BigInt(perOutput)},
             datum:{type:"inline",data:mConStr1([key(address),chosen.map(ref),key(plan.address),price,t.closes])}})),
-            validity({from:now,until:end})],buildOpts);
+            validity({from:now,until:end})];
+          // Prefer plain ADA. When the wallet holds its spending money with tokens,
+          // let Mesh return those tokens and their minimum ADA to wallet change.
+          const pure=funding.filter(u=>u.output.amount.length===1);
+          if(pure.length && pure.length<funding.length){
+            try { built=await builder.build(parts,{payer:{...wallet,getUtxos:async()=>pure}}); }
+            catch(e){
+              if(!TxBuildError.is(e,"INSUFFICIENT_FUNDS"))throw e;
+              built=await builder.build(parts,buildOpts);
+            }
+          }else built=await builder.build(parts,buildOpts);
           summary="Lock "+(t.price*quantity)+" tADA for "+quantity+" seat(s) at "+t.title+(quantity>1?(together?" in one session":" with independent seat assignments"):"")+". Seats required per session: "+capacity+". Host wallet "+plan.address+". Approved outputs "+chosen.map(id).join(", ");
         }else if(action==="settle"){
           const slot=req.slot;
@@ -390,7 +400,7 @@ export class Pilot {
             ...(balance?[output({label:"balance",address:escrow,value:{lovelace:lovelace(balance)+fee},datum:{type:"inline",data:mConStr2([])}})]:[])],buildOpts);
           summary=ada(gross-fee)+" tADA to the host from deposits, plus the 3 tADA reserve. Protocol fee "+ada(fee)+" tADA."+
             (balance?" Credited to the Settings wallet’s fee balance.":direct?" Paid directly to the Settings wallet.":sameWallet && fee?" Host and protocol use the same wallet and receive one combined output.":"")+
-            " Host wallet "+plan.address+". The host arranges the venue separately.";
+            " The host arranges the venue separately.";
         }else{
           check(now>=t.closes,"Wait for the Preprod tip to reach the deadline.");
           check(recoveryTargets,"Choose an output to recover.");
@@ -413,7 +423,7 @@ export class Pilot {
             output({label:"return",address:owner,value:{lovelace:value}})],buildOpts);
           summary="Return "+Number(value)/1e6+" tADA to original owner "+owner+". Includes "+claims.map(c=>Number(c.value)/1e6+" tADA "+c.kind).join(" + ")+". No protocol fee.";
         }
-        summary+=" Deadline "+new Date(t.closes).toISOString();
+        if(action==="join")summary+=" Deadline "+new Date(t.closes).toISOString();
       }
     }
     event.hash=built.txHash;
@@ -430,8 +440,8 @@ export class Pilot {
     check(this.drafts.size<32,"Too many open reviews. Wait two minutes.");
     this.drafts.set(ticket,{event,built,summary,ttl:Date.now()+120000});
     return {ticket,tx:built.tx,hash:event.hash,summary,...(token?{settlementAsset:token}:{}),fee:String(built.fee),collateral:String(built.collateral?.total??0n),
-      outputs:built.outputs.map(o=>({address:o.address,lovelace:String(o.value.lovelace),change:!!o.change,
-        ...(token?{assets:Object.entries(o.value).filter(([unit])=>unit!=="lovelace").map(([unit,amount])=>({unit,quantity:String(amount)}))}:{})}))};
+      outputs:built.outputs.map(o=>({address:o.address,label:o.label,lovelace:String(o.value.lovelace),change:!!o.change,
+        ...((token||action==="join")?{assets:Object.entries(o.value).filter(([unit])=>unit!=="lovelace").map(([unit,amount])=>({unit,quantity:String(amount)}))}:{})}))};
   }
   async submit(req:Request){
     const draft=this.drafts.get(req.ticket);
