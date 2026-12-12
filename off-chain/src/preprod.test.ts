@@ -104,7 +104,10 @@ describe("Preprod interface",()=>{
       await wallet.init();
       const address=await wallet.getChangeAddress(), hex=core.Address.fromBech32(address).toBytes();
       rows.push({input:{txHash:"b1".repeat(32),outputIndex:0},output:{address:source,amount:[
-        {unit:"lovelace",quantity:"150000000"},...Object.values(tokenUnits).map(unit=>({unit,quantity:"100000000"}))]}});
+        {unit:"lovelace",quantity:"16000000"},...Object.values(tokenUnits).map(unit=>({unit,quantity:"50000000"}))]}});
+      expect((await faucet.status()).available.pack).toBe(false);
+      rows[0].output.amount[0].quantity="17000000";
+      vi.setSystemTime(Date.now()+16000);
       expect((await faucet.status()).available.pack).toBe(true);
       const offer=faucet.challenge(hex,"pack");
       const signature=await wallet.signData(offer.payload);

@@ -49,20 +49,22 @@ export class Faucet {
     }
     return this.cache.result;
   }
-  private availability(rows:UTxO[]){
+  private stock(rows:UTxO[]){
     const amounts=new Map<string,bigint>();
     for(const row of rows)for(const asset of row.output.amount)
       amounts.set(asset.unit,(amounts.get(asset.unit)??0n)+BigInt(asset.quantity));
-    const tADA=(amounts.get("lovelace")??0n)>=16n*ada;
+    const tADA=(amounts.get("lovelace")??0n)>=17n*ada;
     const available:Record<Choice,boolean>={tADA,tUSDM:false,tUSDCx:false,tiUSD:false,pack:false};
     for(const name of stablecoins)available[name]=tADA && (amounts.get(tokenUnits[name])??0n)>=drop;
     available.pack=stablecoins.every(name=>available[name]);
-    return available;
+    const balances={tADA:String(amounts.get("lovelace")??0n),...Object.fromEntries(
+      stablecoins.map(name=>[name,String(amounts.get(tokenUnits[name])??0n)]))};
+    return {available,balances};
   }
   async status() {
     const address=await this.address();
-    try{return {address,available:this.availability(await this.inventory()),known:true};}
-    catch{return {address,available:this.availability([]),known:false};}
+    try{return {address,...this.stock(await this.inventory()),known:true};}
+    catch{return {address,...this.stock([]),known:false};}
   }
   private payload(address:string,choice:Choice,until:number) {
     return `Pledge Preprod faucet\nReceive 15 test ADA${unitsFor(choice).map(c=>" + 50 "+c).join("")}\nTo: ${address}\nExpires: ${until}`;
@@ -132,7 +134,7 @@ export class Faucet {
       const from=await this.address();
       requireClaim(from!==address,"Use your own receiving wallet.");
       const utxos=await this.inventory(true);
-      requireClaim(this.availability(utxos)[choice],"This selection needs a refill. Choose an available asset or check back later.");
+      requireClaim(this.stock(utxos).available[choice],"This selection needs a refill. Choose an available asset or check back later.");
       const value:Record<string,bigint>={lovelace:3n*ada};
       for(const name of unitsFor(choice))value[tokenUnits[name]]=drop;
       const builder=new TxBuilder({network:"preprod",provider:this.provider});

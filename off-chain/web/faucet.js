@@ -1,4 +1,4 @@
-import {tokenUnits} from "../src/meetup-currency.ts"
+import {formatToken,tokenUnits} from "../src/meetup-currency.ts"
 
 export function setupFaucet({call,account,verify,walletDialog,show}) {
   const dialog=document.querySelector("#faucet")
@@ -16,6 +16,8 @@ export function setupFaucet({call,account,verify,walletDialog,show}) {
     const wallet=account(), choice=select.value
     const coins=choice==="pack"?Object.keys(tokenUnits):choice==="tADA"?[]:[choice]
     dialog.querySelector("#fund-amount").textContent=["15 tADA",...coins.map(c=>"50 "+c)].join(" + ")
+    dialog.querySelector("#fund-stock").textContent=stock?.known && stock.balances?
+      "In the dispenser: "+Object.entries(stock.balances).map(([name,n])=>formatToken(n)+" "+name).join(" · "):""
     address.textContent=stock?.address??"";copy.hidden=!stock?.address
     for(const option of select.options){
       option.textContent=option.dataset.label??option.textContent

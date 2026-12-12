@@ -122,8 +122,8 @@
 <label>Send to my wallet<select id="fund-asset"><option value="pack">All four assets</option><option value="tADA">tADA only</option><option value="tUSDM">tADA + tUSDM</option><option value="tUSDCx">tADA + tUSDCx</option><option value="tiUSD">tADA + tiUSD (demo)</option></select></label>
 <p id="fund-amount"></p><p id="fund-state" role="status"></p><a id="fund-receipt" class="text-link" target="_blank" rel="noopener noreferrer" hidden>View claim receipt ↗</a>
 <div class="form-actions"><button class="primary" data-action="claim-funds" disabled>Claim test funds</button><button class="secondary" data-action="refresh-funds">Refresh</button></div>
-<details><summary>Faucet funding and token sources</summary><p>Anyone can refill the dispenser at its Preprod address. It sends 15 tADA and 50 of each selected token. Five tADA arrive separately for wallet collateral. The tiUSD token is Hyperfluid’s Preprod demo.</p>
-<code id="fund-address"></code><button class="quiet" data-action="copy-faucet" hidden>Copy dispenser address</button>
+<details><summary>Faucet funding and token sources</summary><p>Anyone can refill the dispenser at its Preprod address. Allow at least 17 tADA in stock for a 15 tADA claim. Each selected token adds 50 units. Five tADA arrive separately for wallet collateral. The tiUSD token is Hyperfluid’s Preprod demo.</p>
+<p id="fund-stock"></p><code id="fund-address"></code><button class="quiet" data-action="copy-faucet" hidden>Copy dispenser address</button>
 <p><a class="text-link" href="https://docs.cardano.org/cardano-testnets/tools/faucet/" target="_blank" rel="noopener noreferrer">Cardano tADA faucet ↗</a> · <a class="text-link" href="https://tusdm.moneta.global/" target="_blank" rel="noopener noreferrer">Moneta tUSDM claim ↗</a> · <a class="text-link" href="https://developers.cardano.org/tools/circle-xreserve/" target="_blank" rel="noopener noreferrer">USDCx Preprod route ↗</a> · <a class="text-link" href="https://hyperfluid-app.vercel.app/dashboard" target="_blank" rel="noopener noreferrer">Hyperfluid demo tiUSD ↗</a></p>
 <div id="fund-policies"></div></details></div></dialog>
 
