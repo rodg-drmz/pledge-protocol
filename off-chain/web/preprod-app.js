@@ -784,12 +784,9 @@ function start() {
     if (action==="guide") return show("pledge-guide")
     if (action==="faucet"){
       if($("#wallet").open)$("#wallet").close()
-      const parent=b.closest(".plan")?.dataset.parent
-      return faucet.open(activities().find(p=>p.hash===parent)?.terms.currency)
+      return faucet.open()
     }
     if (action==="claim-funds") return faucet.claim()
-    if (action==="refresh-funds") return faucet.refresh()
-    if (action==="copy-faucet") return faucet.copy()
     if (action==="retry-invite") return openInvite()
     if (action==="copy-invite" || action==="share-invite") {
       const input=b.closest(".invite").querySelector("input")

@@ -6,8 +6,6 @@ Flexible-date hosts choose 2–12 seats per session. For example, a group wants 
 
 **Team** — DRMZ · Rodrigo Gomez ([@rodg-drmz](https://github.com/rodg-drmz))
 
-Both pilots use the same default presentation. An independent licensed build can enable the React Bits Pro Arclight light field with `PLEDGE_LICENSED_ARCLIGHT=1`. Extract the Arclight project into `off-chain/.private/` so it contains `arclight/components/light-field.tsx`, then run `npm run build --prefix off-chain`. The template source and compiled bundle are git-ignored. A public checkout uses a static violet background and the same live pledge window.
-
 ## Host a single-date Meetup
 
 Choose **Discover pledges → San Diego Meetup → Create this pledge**, or select **Single-date Meetup** when creating a pledge. Set one date, a seat price, a capacity of up to 30 and either a minimum attendance or a gross funding goal. Publish the registration and confirmation deadlines with the invite. Seat pledges cover a whole party. Up to ten additional sponsorship pledges can support the event without reserving seats.
@@ -22,7 +20,7 @@ For a loopback preview that shares the hosted pilot’s invites, availability an
 - [Discover or host a Preprod pledge](https://pledge-preprod-production.up.railway.app/pledge/#discover). A funded invite opens the wallet flow. A template opens a host draft.
 - [Check the contract, Settings and receipts](https://pledge-preprod-production.up.railway.app/pledge/protection).
 
-On the hosted site, guests use their own CIP-30 wallet in a compatible browser, set it to Cardano Preprod, and fund it with [test ADA](https://docs.cardano.org/cardano-testnets/tools/faucet). The hosted coordinator supplies Demeter access. Allow for a network fee and separate ADA-only collateral when spending from a contract.
+On the hosted site, guests use their own CIP-30 wallet in a compatible browser, set it to Cardano Preprod, and fund it with [the Pledge starter pack](https://pledge-preprod-production.up.railway.app/pledge/#faucet). The hosted coordinator supplies Demeter access. Allow for a network fee and separate ADA-only collateral when spending from a contract.
 
 ## Cardano Preprod pilot
 
@@ -59,16 +57,9 @@ The [protection page](https://pledge-preprod-production.up.railway.app/pledge/pr
 | Settings token policy | [daac5fb8bad6a51804b39f67bd47cd1c0b1bd1d23b5967dbd65a90d4](https://preprod.cardanoscan.io/tokenPolicy/daac5fb8bad6a51804b39f67bd47cd1c0b1bd1d23b5967dbd65a90d4) |
 | Settings address | [addr_test1wrd2chachtt22xqykw0k0028e5wqkx736ga4je7m6edfp4qm0gr5x](https://preprod.cardanoscan.io/address/addr_test1wrd2chachtt22xqykw0k0028e5wqkx736ga4je7m6edfp4qm0gr5x) |
 
-**Try a Meetup.** Open [Discover](https://pledge-preprod-production.up.railway.app/pledge/#discover), choose **Get test funds**, then create a single-date Meetup or open an invite. Choose tADA, Moneta tUSDM, Preprod USDCx (tUSDCx), or Hyperfluid’s demo tiUSD. One currency applies to every seat, sponsorship, fee and refund in that event. Stablecoin pledges add 2 refundable tADA per contribution. The host supplies a refundable 3 tADA reserve. See the [Pledge guide](https://pledge-preprod-production.up.railway.app/pledge/#guide) and [protocol rules](spec/pledge.md#preprod-tusdm-meetups).
+**Try a Meetup.** Open [Discover](https://pledge-preprod-production.up.railway.app/pledge/#discover), choose **Get test funds**, then create a single-date Meetup or open an invite. Choose tADA, a supported Preprod token. The faucet supplies the three currencies labeled **Demo**. Issuer tUSDM and tUSDCx remain available as separate host choices and require their exact issuer tokens. One currency applies to every seat, sponsorship, fee and refund in that event. Stablecoin pledges add 2 refundable tADA per contribution. The host supplies a refundable 3 tADA reserve. See the [Pledge guide](https://pledge-preprod-production.up.railway.app/pledge/#guide) and [protocol rules](spec/pledge.md#preprod-tusdm-meetups).
 
-**Running the faucet.** The standalone Preprod service creates a dedicated dispenser in the persistent volume under `$PLEDGE_DATA_DIR/faucet`. Back up this directory privately, including the operator-only `dispenser.skey` and claim journal. Keep a single writer on the volume. The public receiving address and exact token links appear in [Get test funds → Faucet funding and token sources](https://pledge-preprod-production.up.railway.app/pledge/#faucet). Refill that address with test ADA and the assets below. Local previews configured to share the public pilot use the same dispenser. Each signed address claim receives 15 tADA (3, 5 and 7 tADA outputs) and 50 of each selected stablecoin. Allow additional tADA for transaction fees and minimum change. A rolling 24-hour limit applies to each payment key and to the dispenser (20 claims). The app shows availability by asset, persists a receipt before submitting, and checks it on-chain after interruptions.
-
-| Currency | Preprod token or source |
-| --- | --- |
-| tADA | [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet/) |
-| tUSDM | [Moneta claim](https://tusdm.moneta.global/) · [asset ID](https://preprod.cardanoscan.io/token/e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c90014df10745553444d) |
-| tUSDCx | [Preprod USDCx](https://preprod.cardanoscan.io/token/d8906ca5c7ba124a0407a32dab37b2c82b13b3dcd9111e42940dcea45553444378) |
-| tiUSD (demo) | [Hyperfluid Preprod asset](https://preprod.cardanoscan.io/token/d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d7469555344) · [Indigo’s issuer testnet is on Preview](https://docs.indigoprotocol.io/readme/public-testnet) |
+**Operating the Preprod faucet.** Run `./pledge faucet` to check the hosted dispenser and get its receiving address. The operator stocks the dispenser before inviting testers. Allow at least 17 tADA for the first 15 tADA pack. The public dispenser mints 50 of each Pledge demo token per claim. Send only Preprod tADA to the address reported by the command to restock it. A standalone dispenser with a different key must be stocked with the canonical demo assets as well. Each delivery includes separate 5 and 7 tADA outputs. The dispenser covers the network fee, records its transaction before submission, and checks it on-chain. Each payment key can receive one pack per rolling 24 hours, with a service-wide limit of 20. Run a single writer on the persistent volume. Back up `$PLEDGE_DATA_DIR/faucet` privately. Its signing key and claim journal must persist across releases.
 
 **Retired pilots.** Network & receipts → Archived pledges contains the original zero-fee and earlier paid pilots. The original zero-fee escrow cleared its funds. The first four-seat paid escrow retains its 2 tADA base under its collection rule. [Original escrow](https://preprod.cardanoscan.io/address/addr_test1wr03em243e0vw8nsvy72lah4mm5dslkm65wn0dssfgm8fagl68psa) · [Four-seat balance receipt, output 2](https://preprod.cardanoscan.io/transaction/c09aa96d41d37dba4dacf6e354662e005295b42a77ab763440fb2ffa97e0b81b).
 

@@ -12,6 +12,7 @@ if [ -d .tools ]; then
   fi
 fi
 case "${1:-}" in
+  faucet) shift; exec node off-chain/scripts/faucet-status.mjs "$@" ;;
   doctor) exec cardano-init doctor ;;
   connect)
     cd off-chain
@@ -27,5 +28,5 @@ case "${1:-}" in
   devnet) exec just -f devnet/Justfile dev ;;
   test) export CARDANO_INIT_REQUIRE_DEVNET=1; exec just test ;;
   build) exec just build ;;
-  *) echo "Usage: ./pledge {doctor|build|test|connect|web|devnet}" >&2; exit 2 ;;
+  *) echo "Usage: ./pledge {doctor|build|test|connect|web|devnet|faucet}" >&2; exit 2 ;;
 esac

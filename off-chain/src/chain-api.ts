@@ -23,7 +23,7 @@ export const sharedPilotOrigin=publicOrigin?undefined:process.env.PLEDGE_SHARED_
 if(sharedPilotOrigin && (!sharedPilotOrigin.startsWith("https://") || new URL(sharedPilotOrigin).origin!==sharedPilotOrigin))
   throw Error("PLEDGE_SHARED_PILOT_ORIGIN must be an HTTPS origin.");
 let dispenser:Faucet|undefined;
-const faucetActions=["faucetStatus","faucetChallenge","faucetClaim","faucetReceipt"];
+const faucetActions=["faucetStatus","faucetClaim","faucetReceipt"];
 const publicAction=(action:string)=>faucetActions.includes(action)||isMeetupAction(action)||["status","join","create","settle","refund","submit"].includes(action);
 async function hostedRequest(data:Record<string,unknown>){
   try {
@@ -93,8 +93,8 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
     }
     if(faucetActions.includes(action)){
       dispenser??=new Faucet(new Demeter("preprod",key!),join(process.env.PLEDGE_DATA_DIR || ".preprod","faucet"));
-      const result=action==="faucetStatus"?await dispenser.status():action==="faucetChallenge"?dispenser.challenge(data.address,data.choice):
-        action==="faucetReceipt"?await dispenser.receipt(data.address):await dispenser.claim(data.address,data.choice,data.expires,data.ticket,data.signature);
+      const result=action==="faucetStatus"?await dispenser.status():
+        action==="faucetReceipt"?await dispenser.receipt(data.address):await dispenser.claim(data.address);
       res.end(JSON.stringify(result??{}));return;
     }
     const result=action==="status"?await pilot.status():

@@ -1,11 +1,11 @@
 import {Faucet} from "./faucet.js";
-import {tUsdmUnit,tokenUnits} from "./meetup-currency.js";
+import {demoAssetNames,demoPolicyId,tUsdmUnit,tokenUnits} from "./meetup-currency.js";
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {afterEach,describe,it,expect,vi} from "vitest";
 import {core,DEFAULT_PROTOCOL_PARAMETERS,DEFAULT_V1_COST_MODEL_LIST,DEFAULT_V2_COST_MODEL_LIST,
-  DEFAULT_V3_COST_MODEL_LIST,deserializeAddress,mConStr0,mConStr1,MeshWallet,serializeData,TxBuilder,type UTxO} from "@meshsdk/core";
+  DEFAULT_V3_COST_MODEL_LIST,resolveNativeScriptHash,deserializeAddress,mConStr0,mConStr1,MeshWallet,serializeData,TxBuilder,type UTxO} from "@meshsdk/core";
 import {Demeter} from "./demeter.js";
 import {hasBundledBlueprint} from "./contract.js";
 import {maxCapacity,minCapacity} from "./match.js";
@@ -94,38 +94,47 @@ describe("Preprod interface",()=>{
     expect(()=>walletAddress("61"+"ab".repeat(28))).toThrow();
     expect(()=>new Demeter("preprod","")).toThrow();
   });
+  it("pins the published demo units to the public Preprod dispenser",()=>{
+    const source="addr_test1qpvhlhdcfe4dpvygz5ewxl6h7a5gz5rplku57m7q47nkh9478vvu4c5ak2w2wv4hs832afq7y9lhm9du34q4rzxcymuslukqu0";
+    expect(resolveNativeScriptHash({type:"sig",keyHash:deserializeAddress(source).pubKeyHash})).toBe(demoPolicyId);
+  });
   it("delivers a signed four-asset faucet claim once, including after restart",async()=>{
     const dir=mkdtempSync(join(tmpdir(),"pledge-faucet-"));
     try{
       const {provider,rows}=testLedger(dir);
-      const faucet=new Faucet(provider,dir);
-      const source=await faucet.address();
+      const defaultFaucet=new Faucet(provider,dir);
+      const source=await defaultFaucet.address();
+      const policy=resolveNativeScriptHash({type:"sig",keyHash:deserializeAddress(source).pubKeyHash});
+      const faucet=new Faucet(provider,dir,policy);
       const wallet=new MeshWallet({networkId:0,key:{type:"mnemonic",words:MeshWallet.brew() as string[]}});
       await wallet.init();
       const address=await wallet.getChangeAddress(), hex=core.Address.fromBech32(address).toBytes();
       rows.push({input:{txHash:"b1".repeat(32),outputIndex:0},output:{address:source,amount:[
-        {unit:"lovelace",quantity:"16000000"},...Object.values(tokenUnits).map(unit=>({unit,quantity:"50000000"}))]}});
+        {unit:"lovelace",quantity:"16000000"}]}});
       expect((await faucet.status()).available.pack).toBe(false);
       rows[0].output.amount[0].quantity="17000000";
       vi.setSystemTime(Date.now()+16000);
       expect((await faucet.status()).available.pack).toBe(true);
-      const offer=faucet.challenge(hex,"pack");
-      const signature=await wallet.signData(offer.payload);
-      await expect(faucet.claim(hex,"tADA",offer.expires,offer.ticket,signature)).rejects.toThrow(/expired/);
-      const result=await faucet.claim(hex,"pack",offer.expires,offer.ticket,signature);
+      await expect(faucet.claim("61"+"ab".repeat(28))).rejects.toThrow(/Preprod wallet/);
+      expect((await defaultFaucet.status()).available.pack).toBe(false);
+      const submit=vi.spyOn(provider,"submitTx");
+      const result=await faucet.claim(hex);
+      const minted=core.Transaction.fromCbor(submit.mock.calls[0][0] as never).body().mint()!;
+      expect([...minted.keys()].map(String).sort()).toEqual(Object.values(demoAssetNames).map(name=>policy+name).sort());
+      expect([...minted.values()]).toEqual([50000000n,50000000n,50000000n]);
+
       const returns=rows.filter(r=>r.input.txHash===result.hash && r.output.address===address);
       expect(returns).toHaveLength(3);
       expect(returns.map(r=>r.output.amount.find(a=>a.unit==="lovelace")?.quantity)).toEqual(["3000000","5000000","7000000"]);
-      expect(returns[0].output.amount.filter(a=>a.unit!=="lovelace").map(a=>a.unit).sort()).toEqual(Object.values(tokenUnits).sort());
+      expect(returns[0].output.amount.filter(a=>a.unit!=="lovelace").map(a=>a.unit).sort()).toEqual(Object.values(demoAssetNames).map(name=>policy+name).sort());
       expect(returns[0].output.amount.filter(a=>a.unit!=="lovelace").every(a=>a.quantity==="50000000")).toBe(true);
       const restarted=new Faucet(provider,dir);
       expect(await restarted.address()).toBe(source);
-      const next=restarted.challenge(hex,"pack");
-      expect(await restarted.claim(hex,"pack",next.expires,next.ticket,await wallet.signData(next.payload))).toMatchObject({hash:result.hash,repeat:true,confirmed:true});
+      expect(await restarted.claim(hex)).toMatchObject({hash:result.hash,repeat:true,confirmed:true});
       expect(await restarted.receipt(hex)).toMatchObject({hash:result.hash,confirmed:true});
     }finally{rmSync(dir,{recursive:true,force:true})}
   });
-  it.each(["tUSDCx","tiUSD"] as const)("settles and refunds a Meetup in %s",async(currency)=>{
+  it.each(["tUSDCx","Demo tUSDCx","Demo tUSDM","Demo tiUSD"] as const)("settles and refunds a Meetup in %s",async(currency)=>{
     const dir=mkdtempSync(join(tmpdir(),"pledge-extra-asset-"));
     try{
       const {payer,rows}=testLedger(dir), treasury=await payer(101),host=await payer(102);
@@ -134,7 +143,7 @@ describe("Preprod interface",()=>{
       const terms={kind:"meetup",currency,category:"Learning",title:"DRMZ Meetup",place:"San Diego",capacity:5,price:15,
         threshold:"attendance",target:2,closes,confirmBy:closes+900000,early:closes+3600000};
       const unit=tokenUnits[currency],guest=await payer(103,{[unit]:"100000000"});
-      const other=await payer(104,{[tUsdmUnit]:"100000000"});
+      const other=await payer(104,{[currency==="tUSDCx"?tokenUnits["Demo tUSDCx"]:currency==="Demo tUSDCx"?tokenUnits.tUSDCx:tUsdmUnit]:"100000000"});
       const create=()=>host("meetupCreate",{meetupTerms:terms});
       const cancel=await create(),confirm=await create();
       await expect(other("meetupJoin",{parent:cancel,quantity:2})).rejects.toThrow(/supported token policy/);

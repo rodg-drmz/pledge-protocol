@@ -32,6 +32,7 @@ export function meetupDetails(p,connected,{esc,stamp,inviteControls,contract}) {
     ${open?inviteControls(p):""}${meetupProgress(p)}
     <p>Registration closes ${stamp(t.closes)}. The host has until ${stamp(t.confirmBy)} to confirm.</p>
     ${open?'<button class="quiet" data-action="faucet">Get test funds</button>':""}
+    ${open && ["tUSDM","tUSDCx"].includes(t.currency)?'<p>This Meetup requires issuer '+t.currency+'. The faucet supplies demo tokens.</p>':""}
     ${meetupCurrency(t)!=="tADA" && !closed?'<p>Each contribution includes 2 refundable tADA.</p>':""}
     ${entries.length?`<p class="my-deposit"><b>Your pledge · ${entries.reduce((s,e)=>s+e.amount,0)/1e6} ${meetupCurrency(t)}</b><span>${entries.reduce((s,e)=>s+e.seats,0)} seats · ${closed?phases[p.phase]:"Held for this Meetup"}</span></p>`:""}
     ${open && remaining>0?`<form class="meetup-contribution" data-contribution="seats"><label>Seats for your party

@@ -1,4 +1,4 @@
-import {tokenUnits,meetupCurrency,isStableCurrency} from "./meetup-currency.js";
+import {tokenUnits,meetupCurrency,isStableCurrency,type StableCurrency} from "./meetup-currency.js";
 import {randomUUID} from "node:crypto";
 import {mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync} from "node:fs";
 import {applyParamsToScript,collateral,core,deserializeAddress,getUtxoMinLovelace,guard,mConStr0,mConStr1,mConStr2,output,
@@ -44,10 +44,10 @@ export function walletAddress(hex:string){
     "Use a Preprod wallet with a payment key address.");
   return core.Address.fromBytes(hex as Parameters<typeof core.Address.fromBytes>[0]).toBech32();
 }
-export function scriptFor(deployment:SettingsDeployment,feeBps=0,contract:FeeContract|"usdm"|"tUSDCx"|"tiUSD"="fixed"){
+export function scriptFor(deployment:SettingsDeployment,feeBps=0,contract:FeeContract|"usdm"|Exclude<StableCurrency,"tUSDM">="fixed"){
   check(bundledBlueprint,"Compile the Pledge blueprint first.");
   const settings=settingsRefFor(deployment,0);
-  if (contract==="tUSDCx" || contract==="tiUSD") {
+  if (isStableCurrency(contract)) {
     const unit=tokenUnits[contract];
     return {version:LANGUAGE_VERSION,code:applyParamsToScript(findValidator(bundledBlueprint,"meetup_token.spend"),
       [settings.policyId,settings.tokenName,deployment.authKeyHash,unit.slice(0,56),unit.slice(56)])};
@@ -155,9 +155,12 @@ export class Pilot {
     const partyEscrow=deployment?builder.scriptAddress(scriptFor(deployment,100,"party")):undefined;
     const usdmEscrow=deployment?builder.scriptAddress(scriptFor(deployment,100,"usdm")):undefined;
     const meetupEscrow=deployment?builder.scriptAddress(scriptFor(deployment,100,"meetup")):undefined;
-    const meetupEscrows={tADA:meetupEscrow,tUSDM:usdmEscrow,
-      tUSDCx:deployment?builder.scriptAddress(scriptFor(deployment,100,"tUSDCx")):undefined,
-      tiUSD:deployment?builder.scriptAddress(scriptFor(deployment,100,"tiUSD")):undefined};
+    const meetupEscrows:Record<string,string|undefined>={tADA:meetupEscrow,tUSDM:usdmEscrow};
+    for(const currency of Object.keys(tokenUnits)){
+      if(isStableCurrency(currency) && currency!=="tUSDM"){
+        meetupEscrows[currency]=deployment?builder.scriptAddress(scriptFor(deployment,100,currency)):undefined;
+      }
+    }
     // Each confirmed record already identifies its exact on-chain outputs.
     // Query those references directly; an address scan can time out on Preprod.
     const refs=recoveryTargets??events.flatMap(e=>[

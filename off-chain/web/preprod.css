@@ -144,9 +144,6 @@ main :is(h1,h2,h3)[tabindex="-1"]:focus {outline:none}
 #site-nav a[aria-current=page]::after {content:"";position:absolute;display:block;bottom:4px;width:20px;height:2px;border-radius:2px;background:#c6a0f0}
 .primary,.invite-action {color:white;background:#7751bf;border:1px solid #ba98ef70;border-radius:12px;box-shadow:inset 0 1px 0 #ffffff16}
 #hero {display:grid;isolation:isolate;grid-template-columns:minmax(0,1fr) minmax(310px,.84fr);align-items:center;gap:clamp(25px,5vw,80px);margin:20px 0 0;padding:clamp(35px,5vw,76px) 0;overflow:visible;border:0;border-radius:0;background:transparent}
-.field-layer,.pledge-light-field,.pledge-light-field canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.field-layer {z-index:-1;inset:0 -2%;width:104%;overflow:hidden;opacity:.48;mask-image:radial-gradient(ellipse at 68% 63%,#000 0%,#000a 33%,transparent 72%)}
-.pledge-light-field>span {position:absolute;height:72%;width:1px;bottom:0}
 #hero .intro {padding:0}
 #hero h1 {margin:0;font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.065em;line-height:.96;font-size:clamp(58px,7.4vw,108px)}
 #hero h1 em {font-weight:600;color:#d7b5ec}
@@ -417,17 +414,20 @@ body[data-page="protection"] :is(#hero,#process,#catalog) {display:none}
 #create legend small{color:var(--muted);font-weight:400;margin-left:6px}
 #create .create-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
 #create .wide{grid-column:1/-1}
-#create label,#faucet label{display:grid;gap:5px;margin:0;color:var(--muted);font-size:13px}
-#create input,#create select,#faucet select{box-sizing:border-box;width:100%;margin:0;padding:10px;color:#fff}
+#create label{display:grid;gap:5px;margin:0;color:var(--muted);font-size:13px}
+#create input,#create select{box-sizing:border-box;width:100%;margin:0;padding:10px;color:#fff}
 #create [hidden],#faucet [hidden]{display:none}
 #create .launch-cost{padding:10px 12px;border-left:2px solid var(--accent);background:#a782db0d;margin-bottom:16px}
 #create .launch-cost p{margin:0;color:var(--muted);font-size:13px}
 #create .launch-cost p:empty{display:none}
-#pledge-guide details,#faucet details{padding:13px 0;border-top:1px solid var(--line)}
-#pledge-guide summary,#faucet summary{color:#f4edff;font-weight:600;cursor:pointer}
-#pledge-guide details p,#faucet details p{line-height:1.6;color:var(--muted)}
-#faucet code{display:block;overflow-wrap:anywhere;font-size:12px}
+#pledge-guide details{padding:13px 0;border-top:1px solid var(--line)}
+#pledge-guide summary{color:#f4edff;font-weight:600;cursor:pointer}
+#pledge-guide details p{line-height:1.6;color:var(--muted)}
 #faucet .form-actions{margin:16px 0}
 @media(max-width:480px){#create .create-fields{grid-template-columns:minmax(0,1fr)}.catalog-actions{gap:8px}}
 
 #create .content h2{margin-bottom:18px}
+#faucet {max-width:min(440px,calc(100vw - 32px))}
+#faucet .content > p {line-height:1.55}
+#fund-kind,#fund-state {color:var(--muted);font-size:.9rem}
+#fund-state:empty {display:none}
