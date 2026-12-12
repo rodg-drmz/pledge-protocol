@@ -10,6 +10,7 @@ describe("Guest transaction review",()=>{
     const view=transactionReview({action:"join",choices:["early","late"],quantity:1},{terms},draft,stamp)
     expect(view.total).toEqual(["You lock now","12 tADA"])
     expect(view.rows).toContainEqual(["Session","Either time"])
+    expect(view.rows).toContainEqual(["Pledge fee on payout","1% from pledged funds"])
     expect(view.rows).toContainEqual(["Network fee","0.202357 tADA"])
     expect(view.rows.join()).not.toContain("Collateral")
     const html=renderTransactionReview(draft,view,String)

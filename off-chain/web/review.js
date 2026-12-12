@@ -30,7 +30,7 @@ export function transactionReview(data,plan,draft,stamp) {
       if(quantity>1)rows.push(["Your seats",data.together?"Keep together":"Can split across sessions"])
       rows.push(["Bookings close",stamp(t.closes)])
       summary=(either?"Your deposit can count toward either session. ":"Your deposit backs the selected session. ")+
-        "A full group can pay the host. After bookings close, you can reclaim any unused seats."
+        "A full group can pay the host. After bookings close, you can reclaim the deposit for any unused seats."
     }else{
       rows.push(["Event date",stamp(t.early)])
       if(currency!=="tADA")rows.push(["Refundable ADA","2 tADA per contribution"])
@@ -38,6 +38,7 @@ export function transactionReview(data,plan,draft,stamp) {
         "The host can confirm after registration closes if the goal is met. Cancellation or a missed deadline allows a full refund."+
         (currency!=="tADA"?" Your 2 tADA comes back on payout or refund.":"")
     }
+    rows.push(["Pledge fee on payout","1% from pledged funds"])
     total=["You lock now",price+(currency!=="tADA"?" + 2 tADA":"")]
   }else if(action==="create" || action==="meetupCreate"){
     const single=action==="meetupCreate"
