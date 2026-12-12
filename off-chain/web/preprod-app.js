@@ -113,8 +113,6 @@ function updateSpotlight() {
     <span class="window-label">${plan?"Open on Preprod":"Wallet-free example"}</span><div class="invite-caption">
     <span>${icon("pin")}${esc(place)}</span><h2>${esc(title)}</h2></div></div>
     <div class="invite-body">${seats}<div class="invite-bottom"><span><b>${price} ${meetupCurrency(plan?.terms)}</b> / seat</span>${action}</div></div></div>`
-  const button=$("#try-live")
-  button.hidden=!plan
 }
 
 // Unassigned flexible seats are eligible for either row. Only a disjoint roster can pay out.
@@ -183,15 +181,17 @@ function progressRows(p,full=false) {
 function card(p,featured=false) {
   const {title, category, place, price, early, late}=p.terms
   const dateText=isMeetup(p)?(p.template?"Choose one Meetup date":stamp(early)):p.template?"Choose two session times":day(early)+(day(early)===day(late)?"":" / "+day(late))
-  const accepting=acceptsContribution(p)
+  const id=p.id??p.hash
   const hasDeposit=!p.template && !isMeetup(p) && connected && p.seats.some(s=>s.owner===connected.addr.slice(2,58))
-  const closedLabel=isMeetup(p)?"View Meetup":p.expired && hasDeposit?"Recover my deposit":p.expired?"View result & recovery":"View sessions"
+  const viewLabel=isMeetup(p)?"View Meetup":p.expired && hasDeposit?"Recover my deposit":p.expired?"View result & recovery":"View sessions"
+  const receipt=isMeetup(p) && ["confirmed","cancelled","returned"].includes(p.phase) && /^[0-9a-f]{64}$/.test(p.receipt??"")?
+    `<a class="text-link receipt-link" href="https://preprod.cardanoscan.io/transaction/${p.receipt}" target="_blank" rel="noopener noreferrer">${p.phase==="confirmed"?"View payout":"View refund"} ↗</a>`:""
   return `<article class="${featured?"featured-pledge":""}">
     <div class="cover">${coverPhoto(category)}<span class="badge">${p.template?"Template":isMeetup(p)?"Single date":p.partySeats?"Two dates":"Previous pilot"} · ${esc(category)}</span>
-      <button class="save" data-save="${p.id}" aria-label="Save ${esc(title)}" aria-pressed="${saved.has(p.id)}">${icon("bookmark")}</button></div>
-    <div class="info"><div class="row"><h3><button data-open="${p.id}">${esc(p.label??title)}</button></h3><strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong></div>
+      <button class="save" data-save="${id}" aria-label="Save ${esc(title)}" aria-pressed="${saved.has(id)}">${icon("bookmark")}</button></div>
+    <div class="info"><div class="row"><h3><button data-open="${id}">${esc(p.label??title)}</button></h3><strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong></div>
     <p>${icon("pin")}${esc(place)}</p><p>${icon("calendar")}${dateText}</p>
-    ${p.template?'<div class="foot">'+icon("group")+'Host this activity'+icon("arrow")+'</div>':progressRows(p)+`<div class="view-sessions">${accepting?`<button class="invite-action" data-invite="${p.hash}">Share invite</button><span>${isMeetup(p)?"View Meetup":"View sessions"} ${icon("arrow")}</span>`:`<button class="invite-action" data-open="${p.hash}">${closedLabel} ${icon("arrow")}</button>`}</div>`}
+    ${p.template?'<div class="foot">'+icon("group")+'Host this activity'+icon("arrow")+'</div>':progressRows(p)+`<div class="view-sessions"><button class="invite-action" data-open="${id}">${viewLabel} ${icon("arrow")}</button>${receipt}</div>`}
     </div></article>`
 }
 function render() {
@@ -209,8 +209,7 @@ function render() {
   document.title=titles[view]+" · Pledge"
   if (guide) {
     const outcomes=preprodOutcomes(ledger?.meetups??[])
-    $("#outcome-list").innerHTML=outcomes.map(o=>`<li><small>${esc(o.progress)}</small><h3>${esc(o.title)}</h3><p>${esc(o.body)}</p>
-      ${o.receipt?`<a class="text-link" target="_blank" rel="noopener noreferrer" href="https://preprod.cardanoscan.io/transaction/${o.receipt}">${o.action} ↗</a>`:`<button class="text-link" data-open="${o.pledge}">View pledge →</button>`}</li>`).join("")
+    $("#outcome-list").innerHTML=outcomes.map(p=>card(p)).join("")
     $("#preprod-outcomes").hidden=!outcomes.length
   }
   if (guide || protection) return
@@ -244,21 +243,17 @@ function detail(title,body,cover="") {
   $("#detail").innerHTML=`<button class="close" aria-label="Close" data-action="cancel">${icon("close")}</button>${cover}<div class="content"><h2 id="detail-title">${esc(title)}</h2>${body}</div>`
   show("detail")
 }
-function showShareInvite(plan) {
-  viewPlan(plan)
-  const invite=$("#detail .invite")
-  if (!invite) return
-  invite.open=true
-  invite.querySelector("summary").focus()
-}
 function inviteControls(pledge) {
   const url=new URL("/pledge/invite/"+pledge.hash,ledger?.shareOrigin||location.origin)
   const local=["localhost","127.0.0.1","[::1]"].includes(url.hostname)
-  return `<details class="invite"><summary>Share invite</summary>
-    <p>${local?"This preview runs on your device. This link reopens the pledge here. Inviting someone on another device requires a public Pledge URL.":"Send this link in a message or add it to your event page. Guests can see the pledge before connecting a wallet."}</p>
-    <div><input readonly aria-label="Pledge invite link" value="${esc(url.href)}"><button type="button" class="quiet" data-action="copy-invite">Copy link</button></div>
-    ${!local?'<button type="button" class="secondary" data-action="show-qr" aria-haspopup="dialog">Show QR</button>':""}
-    ${!local && navigator.share?'<button type="button" class="quiet" data-action="share-invite">Share to an app…</button>':""}</details>`
+  return `<section class="invite" aria-label="Invite guests">
+    <div class="invite-actions"><button type="button" class="secondary" data-action="invite-options" aria-controls="invite-links" aria-expanded="false">Share invite</button>
+      ${local?"":'<button type="button" class="quiet" data-action="show-qr" aria-haspopup="dialog">Show QR</button>'}</div>
+    <div id="invite-links" hidden>
+      ${local?"<p>This link opens on this device. Use a public Pledge URL to invite others.</p>":""}
+      <div class="invite-link"><input readonly aria-label="Pledge invite link" value="${esc(url.href)}"><button type="button" class="quiet" data-action="copy-invite">Copy link</button></div>
+      ${!local && navigator.share?'<button type="button" class="quiet" data-action="share-invite">Share to an app…</button>':""}
+    </div></section>`
 }
 async function openInvite() {
   const hash=location.hash
@@ -337,10 +332,11 @@ function viewPlan(p) {
       <button class="primary" data-action="join" disabled>${connected?"Review "+t.price+" tADA deposit":"Connect wallet to join"}</button>`:""}
     ${progressRows(p,true)}
     <p class="close-time">${p.expired?"Each owner can now sign to recover an unspent deposit.":"A full session can pay the host before the deadline. This flexible-date pledge has no early cancellation. Once booking closes, guests can recover unused deposits and the host can recover unused reserves."} The host handles the venue reservation separately.</p>
-    ${!retired && !p.expired && allowed.length?inviteControls(p)+'<button class="quiet" data-action="faucet">Get test funds</button>':""}${policy}
+    ${policy}
     <button class="quiet refresh-availability" data-action="refresh">Refresh availability</button>
     <details><summary>On-chain references</summary><a class="text-link" href="https://preprod.cardanoscan.io/transaction/${p.hash}" target="_blank" rel="noopener noreferrer">View the pledge on Cardanoscan ↗</a><p>Host wallet · ${esc(p.venue)}</p>${p.slots.map(s=>`<p>${sessionName[s.slot]} · ${s.ref}</p>`).join("")}
-      ${p.seats.map(s=>`<p>${seatLabel(s.quantity??1)} · ${choiceLabel[choiceOf(s.choices)]} · ${s.ref}</p>`).join("")}</details></section>`, cover)
+      ${p.seats.map(s=>`<p>${seatLabel(s.quantity??1)} · ${choiceLabel[choiceOf(s.choices)]} · ${s.ref}</p>`).join("")}</details>
+    ${!retired && !p.expired && allowed.length?inviteControls(p):""}</section>`, cover)
 }
 
 function updateChoice(plan) {
@@ -798,16 +794,12 @@ function start() {
       if (saved.has(save)) saved.delete(save)
       else saved.add(save)
       try { localStorage.setItem("pledge:preprod:saved",JSON.stringify([...saved])) } catch {}
+      const grid=b.closest(".grid")
       render()
-      document.querySelector('[data-save="'+save+'"]')?.focus({preventScroll:true})
+      grid?.querySelector('[data-save="'+save+'"]')?.focus({preventScroll:true})
       return
     }
     if (category) { filter=category; render(); return }
-    if (b.dataset.invite) {
-      const p=activities().find(plan=>plan.hash===b.dataset.invite)
-      if (p) showShareInvite(p)
-      return
-    }
     if (open) return viewPlan(templatesAndPlans().find(p=>p.id===open))
     if (use) return create(templates.find(p=>p.id===use))
     if (action==="guide") return show("pledge-guide")
@@ -817,6 +809,12 @@ function start() {
     }
     if (action==="claim-funds") return faucet.claim()
     if (action==="retry-invite") return openInvite()
+    if (action==="invite-options") {
+      const links=$("#invite-links")
+      links.hidden=!links.hidden
+      b.setAttribute("aria-expanded",String(!links.hidden))
+      return
+    }
     if (action==="show-qr") {
       const url=b.closest(".invite").querySelector("input").value
       const canvas=$("#invite-qr canvas"), download=$("#qr-download")
@@ -838,12 +836,6 @@ function start() {
       }
       try { await navigator.clipboard.writeText(input.value); message("Invite link copied.") }
       catch { input.focus(); input.select(); message("Copy the selected invite link.") }
-      return
-    }
-    if (action==="try-live") {
-      const p=livePlan()
-      if (p) return showShareInvite(p)
-      location.hash="#discover"
       return
     }
     if (action==="reset") return resetFilters()

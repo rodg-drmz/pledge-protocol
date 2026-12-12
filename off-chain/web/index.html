@@ -30,7 +30,7 @@
 <div class="intro">
 <h1 id="landing-title" tabindex="-1">Make group plans. <em>Pledge your share.</em></h1>
 <p>Invite friends to a game, class, or meetup. Reserve seats, back the event as a sponsor, or pledge for either of two times. The host gets paid when the plan qualifies. If it falls through, you can reclaim any unused pledges.</p>
-<div class="hero-actions"><button class="primary" id="try-live" data-action="try-live" hidden>Share invite</button><a class="section-link" href="#discover">Discover pledges <span data-icon="arrow"></span></a></div><p class="hero-terms">Powered by Cardano’s eUTXO model.<br>Preprod · Test ADA · 1% on successful payouts</p></div>
+<div class="hero-actions"><button type="button" class="primary" data-action="faucet" aria-haspopup="dialog">Get test funds</button><a class="section-link" href="#discover">Discover pledges <span data-icon="arrow"></span></a></div><p class="hero-terms">Powered by Cardano’s eUTXO model.<br>Preprod · Test ADA · 1% on successful payouts</p></div>
 <div class="invite-window" id="spotlight" aria-live="polite"></div>
 </section>
 <section id="process" aria-labelledby="process-heading">
@@ -44,7 +44,7 @@
 <div id="guide">
 <section id="preprod-outcomes" aria-labelledby="outcome-title" hidden>
 <h2 id="outcome-title">See what happened on Preprod</h2>
-<ul id="outcome-list"></ul>
+<div id="outcome-list" class="grid"></div>
 </section>
 <section class="practice" id="examples" aria-labelledby="practice-title">
 <h2 id="practice-title" tabindex="-1">Try a pledge</h2>
@@ -135,8 +135,8 @@
 
 <dialog id="pledge-guide" aria-labelledby="guide-title"><button class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
 <div class="content"><h2 id="guide-title">Pledge guide</h2>
-<details open><summary>Get started on Preprod</summary><p>Switch your Cardano wallet to Preprod and connect. Choose Get test funds inside a live invite or Create a Pledge. Pledge pays the network fee and sends a separate 5 tADA output for wallet collateral. The three Pledge demo tokens have no dollar value. Each uses six decimals, so a wallet displaying raw units may show 50,000,000 for 50 tokens. Open the receipt to see when the pack arrives. You can also explore the three simulations without connecting.</p></details>
-<details><summary>Create and share a pledge</summary><p>Choose a template in Discover or create your own. Set the place, price, group size and local dates. Review the reserve and network fee, then sign to publish. Use Share invite to copy the link, display a QR code, or download the QR for a slide or flyer. Guests can read the terms before connecting.</p></details>
+<details open><summary>Get started on Preprod</summary><p>Switch your Cardano wallet to Preprod and connect. Choose Get test funds at the top of How it Works to claim your starter pack. Pledge pays the network fee and sends a separate 5 tADA output for wallet collateral. The three Pledge demo tokens have no dollar value. Each uses six decimals, so a wallet displaying raw units may show 50,000,000 for 50 tokens. Open the receipt to see when the pack arrives. You can also explore the three simulations without connecting.</p></details>
+<details><summary>Create and share a pledge</summary><p>Choose a template in Discover or create your own. Set the place, price, group size and local dates. Review the reserve and network fee, then sign to publish. Open the pledge and choose Share invite to send its link, or Show QR to display or download the code. Guests can read the terms before connecting.</p></details>
 <details><summary>Host a single-date Meetup</summary><p>Choose 1–30 seats, one currency, and either a minimum attendance or a funding goal. Guests can keep pledging until registration closes, even after reaching the goal. Leave more than five minutes for registration and another five to confirm before the event. The host locks a refundable 3 tADA reserve.</p><p>Guests can reserve several seats at once or sponsor without attending. Up to ten sponsorships can contribute to a Meetup. Stablecoin contributions include 2 tADA per contribution, returned on payout or refund. Choose a currency labeled Demo to use Pledge faucet tokens. Issuer-token Meetups require the issuer’s own Preprod asset.</p></details>
 <details><summary>Offer two dates</summary><p>Choose 2–12 seats per session and lock a 3 tADA reserve for each. Guests pledge tADA for one time or either time. A flexible deposit can be spent once. Guests booking several seats can keep them together or allow the seats to split. Each full, eligible group can settle independently.</p></details>
 <details><summary>Confirm, cancel or recover</summary><p>After registration closes, the Meetup host can confirm a reached goal until the published deadline. The host receives 99% and the reserve. Pledge receives 1% in the event currency. Network fees and the minimum ADA for a separate token fee output appear in the review. The host handles the venue booking.</p><p>Before payout the host can cancel and return everyone’s contributions in one transaction. Anyone can submit returns after a missed goal or confirmation deadline. With two dates, owners reclaim unused funds after expiry from My pledges. Recovery carries a network fee.</p></details>
@@ -146,7 +146,6 @@
 <dialog id="create" aria-labelledby="create-title"><div class="content">
 <div class="create-heading">
 <h2 id="create-title">Create a pledge</h2>
-<button type="button" class="secondary" data-action="faucet">Get test funds</button>
 <button type="button" class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
 </div>
 <form>

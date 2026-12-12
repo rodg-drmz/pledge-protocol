@@ -31,9 +31,10 @@ describe("Preprod outcomes",()=>{
   it("replaces an awaiting-refunds example only when a closing receipt is observed",()=>{
     const state={...meetup,hash:"305c9eae6e8a800d7716025f69ba36349da0d32d64218212960e0f1f107f1d29",
       terms:{...terms,currency:"tUSDM"},phase:"returnable",seats:2,gross:10000000,entries:[{}],stateRef:"output#0"}
-    expect(preprodOutcomes([state])[0]).toMatchObject({title:"Awaiting refunds",pledge:state.hash,progress:"2 of 20 seats pledged"})
+    expect(preprodOutcomes([state])).toEqual([state])
     expect(preprodOutcomes([{...state,phase:"unavailable"}])).toEqual([])
     expect(preprodOutcomes([{...state,phase:"returned"}])).toEqual([])
-    expect(preprodOutcomes([{...state,phase:"returned",receipt:"a".repeat(64)}])[0]).toMatchObject({title:"Refunded",action:"View refund"})
+    const returned={...state,phase:"returned",receipt:"a".repeat(64)}
+    expect(preprodOutcomes([returned])).toEqual([returned])
   })
 })

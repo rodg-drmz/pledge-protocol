@@ -5,7 +5,7 @@ export const meetupTemplate = {
   terms:{kind:"meetup",category:"Learning",title:"San Diego Meetup",place:"San Diego",price:10,capacity:30,threshold:"attendance",target:20}
 }
 export const isMeetup = p => p?.terms?.kind==="meetup"
-const phases={confirmable:"Ready for host confirmation",returnable:"Ready to refund everyone",
+const phases={confirmable:"Ready for host confirmation",returnable:"Awaiting refunds",
   confirmed:"Paid to host",cancelled:"Cancelled · funds returned",returned:"Funds returned",unavailable:"Checking on-chain status"}
 
 export function meetupProgress(p) {
@@ -29,9 +29,8 @@ export function meetupDetails(p,connected,{esc,stamp,inviteControls,contract}) {
     "The host can cancel before payout and return everyone’s funds in one transaction. Pledge earns 1% only if the host confirms."
   return `<section class="plan meetup-detail" data-parent="${p.hash}">
     <p class="location">${esc(t.place)} · ${stamp(t.early)} · ${t.price} ${meetupCurrency(t)} per seat</p>
-    ${open?inviteControls(p):""}${meetupProgress(p)}
+    ${meetupProgress(p)}
     <p>Registration closes ${stamp(t.closes)}. The host has until ${stamp(t.confirmBy)} to confirm.</p>
-    ${open?'<button class="quiet" data-action="faucet">Get test funds</button>':""}
     ${open && ["tUSDM","tUSDCx"].includes(t.currency)?'<p>This Meetup requires issuer '+t.currency+'. The faucet supplies demo tokens.</p>':""}
     ${meetupCurrency(t)!=="tADA" && !closed?'<p>Each contribution includes 2 refundable tADA.</p>':""}
     ${entries.length?`<p class="my-deposit"><b>Your pledge · ${entries.reduce((s,e)=>s+e.amount,0)/1e6} ${meetupCurrency(t)}</b><span>${entries.reduce((s,e)=>s+e.seats,0)} seats · ${closed?phases[p.phase]:"Held for this Meetup"}</span></p>`:""}
@@ -48,7 +47,8 @@ export function meetupDetails(p,connected,{esc,stamp,inviteControls,contract}) {
     ${!connected && !closed?'<button class="quiet" data-action="wallet">Connect wallet</button>':""}
     <a class="text-link" href="https://preprod.cardanoscan.io/transaction/${p.receipt??p.hash}" target="_blank" rel="noreferrer">${p.receipt?"View closing receipt":"View Meetup launch"} ↗</a>
     ${contract?`<a class="text-link" href="https://preprod.cardanoscan.io/address/${esc(contract)}" target="_blank" rel="noreferrer">Meetup contract ↗</a>`:""}
-    <button class="quiet refresh-availability" data-action="refresh">Refresh availability</button></section>`
+    <button class="quiet refresh-availability" data-action="refresh">Refresh availability</button>
+    ${open?inviteControls(p):""}</section>`
 }
 
 export function updateMeetupForm(form, resetCapacity=false) {
