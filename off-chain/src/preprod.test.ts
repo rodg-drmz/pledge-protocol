@@ -80,7 +80,8 @@ describe("Preprod interface",()=>{
   });
   it("uses Ogmios submission and never retries an ambiguous result", async()=>{
     const http=vi.fn().mockResolvedValueOnce(Response.json({id:1,result:{transaction:{id:"abc"}}}))
-      .mockRejectedValueOnce(new Error("timeout"));
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce(Response.json({id:1,error:{code:3122}},{status:400}));
     vi.stubGlobal("fetch",http);
     const d=new Demeter("preprod","private-example");
     expect(await d.submitTx("1234")).toBe("abc");
@@ -88,7 +89,8 @@ describe("Preprod interface",()=>{
       jsonrpc:"2.0",method:"submitTransaction",id:1,params:{transaction:{cbor:"1234"}}
     });
     await expect(d.submitTx("5678")).rejects.toThrow("timeout");
-    expect(http).toHaveBeenCalledTimes(2);
+    await expect(d.submitTx("9abc")).rejects.toMatchObject({code:3122});
+    expect(http).toHaveBeenCalledTimes(3);
   });
   it("rejects mainnet change addresses and missing configuration",()=>{
     expect(()=>walletAddress("61"+"ab".repeat(28))).toThrow();

@@ -50,6 +50,9 @@ export function meshOutput(row:Row):UTxO {
 
 const unsupported=async ():Promise<never>=>{throw Error("History is unavailable through Ogmios");};
 export class DemeterReadError extends Error {}
+export class LedgerRejection extends Error {
+  constructor(readonly code:number){super("Preprod rejected the transaction (ledger code "+code+").");}
+}
 export class Demeter implements IFetcher, ISubmitter {
   readonly #key:string;
   readonly #endpoint:string;
@@ -63,8 +66,11 @@ export class Demeter implements IFetcher, ISubmitter {
       const r=await fetch(this.#endpoint,{method:"POST",redirect:"error",signal:AbortSignal.timeout(20000),
         headers:{"Content-Type":"application/json","dmtr-api-key":this.#key},
         body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
-      if(!r.ok)throw Error("Demeter HTTP "+r.status);
       const data=await r.json() as {id:number;result?:T;error?:{code:number}};
+      const code=data.error?.code;
+      if(method==="submitTransaction" && data.id===1 && typeof code==="number" && Number.isInteger(code) && code>=3100 && code<3200)
+        throw new LedgerRejection(code);
+      if(!r.ok)throw Error("Demeter HTTP "+r.status);
       if(data.id!==1 || data.result==null || data.error)throw Error("Ogmios failed "+method);
       return data.result;
     }catch(error){

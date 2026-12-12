@@ -1,7 +1,7 @@
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {core, deserializeAddress, MeshWallet, mint, output, resolveNativeScriptHash, TxBuilder, validity, type UTxO} from "@meshsdk/core";
-import {Demeter} from "./demeter.js";
+import {Demeter,LedgerRejection} from "./demeter.js";
 import {demoAssetNames,demoPolicyId} from "./meetup-currency.js";
 import {UserError, walletAddress} from "./preprod.js";
 
@@ -129,7 +129,13 @@ export class Faucet {
       const row={owner,created:now,hash,confirmed:false,accepted:false,inputs};
       this.save([...this.receipts().filter(r=>now-r.created<day),row]);
       this.cache=undefined;
-      try {row.accepted=(await this.provider.submitTx(signed))===hash;} catch { /* Reconcile against the chain. */ }
+      try {row.accepted=(await this.provider.submitTx(signed))===hash;} catch(error) {
+        if(error instanceof LedgerRejection){
+          this.save(this.receipts().filter(r=>r.hash!==hash));
+          throw new UserError(error.message+" Your claim is still available.");
+        }
+        // An interrupted response is ambiguous. Keep the receipt and reconcile on chain.
+      }
       const records=this.receipts();
       const current=records.find(r=>r.hash===hash);
       if(current){current.accepted=row.accepted;this.save(records);}
