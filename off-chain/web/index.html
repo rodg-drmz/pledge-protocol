@@ -66,14 +66,14 @@
 </div></section>
 <section id="catalog" aria-labelledby="heading">
 <div class="catalog-head"><div><h1 id="heading" tabindex="-1">Discover pledges</h1><p id="catalog-intro">Explore group plans or use an activity template to host your own.</p></div>
-<button type="button" class="primary create-pledge" data-action="create"><span data-icon="plus"></span>Create a Pledge</button></div>
+<div class="catalog-actions"><button type="button" class="secondary" data-action="faucet">Get test funds</button><button type="button" class="primary create-pledge" data-action="create"><span data-icon="plus"></span>Create a Pledge</button></div></div>
 <nav class="catalog-nav" aria-label="Pledge collections"><a href="#discover">Browse all</a><a href="#mine">My pledges</a><a href="#saved">Saved</a></nav>
 <div class="catalog-tools"><label class="search"><span data-icon="search"></span><input type="search" placeholder="Search activities or places" aria-label="Search pledges or places"></label>
 <label class="sort"><span data-icon="sort"></span><select aria-label="Sort pledges"><option value="soon">Soonest</option><option value="price">Lowest deposit</option><option value="full">Most joined</option></select></label></div>
 <div class="filters"><div id="chips"></div></div>
 <div class="grid" id="results" aria-live="polite">Loading pledges…</div>
 </section>
-<footer><span>Pledge by <a href="https://drmz.tech/">DRMZ</a></span><div id="mode"><span>Cardano Preprod · Test funds</span><button data-action="network">Network &amp; receipts</button></div><a href="/pledge/protection">How your pledge is protected</a><a href="#examples">Try the simulations</a></footer>
+<footer><span>Pledge by <a href="https://drmz.tech/">DRMZ</a></span><div id="mode"><span>Cardano Preprod · Test funds</span><button data-action="network">Network &amp; receipts</button></div><a href="/pledge/protection">How your pledge is protected</a><button class="quiet" data-action="guide">Pledge guide</button><a href="#examples">Try the simulations</a></footer>
 </main>
 <dialog id="detail" aria-labelledby="detail-title"></dialog>
 <dialog id="wallet" aria-labelledby="wallet-title">
@@ -104,7 +104,7 @@
   <circle cx="36" cy="38" r="2.5" fill="#059669"/>
 </svg>
 </template>
-<div id="wallets"></div><p class="wallet-error" role="alert"></p>
+<div id="wallets"></div><button class="quiet" data-action="faucet">Get test funds</button><p class="wallet-error" role="alert"></p>
 <details id="wallet-guide"><summary>First time on Preprod?</summary>
 <p>Open the app in a browser with your Cardano wallet enabled. Switch the wallet to Preprod and request free test ADA at your Preprod receiving address. Keep some tADA for network fees and a separate ADA-only wallet input for collateral when spending from a contract.</p>
 <a class="text-link" href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noopener noreferrer">Open the Cardano testnet faucet ↗</a>
@@ -116,36 +116,57 @@
 <h4>Transaction receipts</h4><div id="history"></div>
 <button class="quiet" data-action="refresh">Refresh ledger</button></div></dialog>
 <p id="status" role="status"></p>
-<dialog id="create" aria-labelledby="create-title"><div class="content">
-<h2 id="create-title">Create a pledge</h2><p>Set the date, the seats and the conditions for paying the host.</p>
+<dialog id="faucet" aria-labelledby="funds-title"><button class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
+<div class="content"><h2 id="funds-title">Get test funds</h2>
+<p>Choose funds for your Preprod wallet. You can claim once every 24 hours.</p>
+<label>Send to my wallet<select id="fund-asset"><option value="pack">All four assets</option><option value="tADA">tADA only</option><option value="tUSDM">tADA + tUSDM</option><option value="tUSDCx">tADA + tUSDCx</option><option value="tiUSD">tADA + tiUSD (demo)</option></select></label>
+<p id="fund-amount"></p><p id="fund-state" role="status"></p><a id="fund-receipt" class="text-link" target="_blank" rel="noopener noreferrer" hidden>View claim receipt ↗</a>
+<div class="form-actions"><button class="primary" data-action="claim-funds" disabled>Claim test funds</button><button class="secondary" data-action="refresh-funds">Refresh</button></div>
+<details><summary>Faucet funding and token sources</summary><p>Anyone can refill the dispenser at its Preprod address. It sends 15 tADA and 50 of each selected token. Five tADA arrive separately for wallet collateral. The tiUSD token is Hyperfluid’s Preprod demo.</p>
+<code id="fund-address"></code><button class="quiet" data-action="copy-faucet" hidden>Copy dispenser address</button>
+<p><a class="text-link" href="https://docs.cardano.org/cardano-testnets/tools/faucet/" target="_blank" rel="noopener noreferrer">Cardano tADA faucet ↗</a> · <a class="text-link" href="https://tusdm.moneta.global/" target="_blank" rel="noopener noreferrer">Moneta tUSDM claim ↗</a> · <a class="text-link" href="https://developers.cardano.org/tools/circle-xreserve/" target="_blank" rel="noopener noreferrer">USDCx Preprod route ↗</a> · <a class="text-link" href="https://hyperfluid-app.vercel.app/dashboard" target="_blank" rel="noopener noreferrer">Hyperfluid demo tiUSD ↗</a></p>
+<div id="fund-policies"></div></details></div></dialog>
+
+<dialog id="pledge-guide" aria-labelledby="guide-title"><button class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
+<div class="content"><h2 id="guide-title">Pledge guide</h2>
+<details open><summary>Get started on Preprod</summary><p>Switch your Cardano wallet to Preprod and connect. Choose Get test funds to request tADA for fees and any supported test tokens. Approve the address verification message, then wait for the receipt. You can also explore the three simulations without connecting.</p></details>
+<details><summary>Create and share a pledge</summary><p>Choose a template in Discover or create your own. Set the place, price, group size and local dates. Review the reserve and network fee, then sign to publish. Share the confirmed invite by link or through your device’s share menu. Guests can read the terms before connecting.</p></details>
+<details><summary>Host a single-date Meetup</summary><p>Choose 1–30 seats, one currency, and either a minimum attendance or a funding goal. Guests can keep pledging until registration closes, even after reaching the goal. Leave more than five minutes for registration and another five to confirm before the event. The host locks a refundable 3 tADA reserve.</p><p>Guests can reserve several seats at once or sponsor without attending. Up to ten sponsorships can contribute to a Meetup. Stablecoin contributions include 2 tADA per contribution, returned on payout or refund. tiUSD is a Preprod demo token.</p></details>
+<details><summary>Offer two dates</summary><p>Choose 2–12 seats per session and lock a 3 tADA reserve for each. Guests pledge tADA for one time or either time. A flexible deposit can be spent once. Guests booking several seats can keep them together or allow the seats to split. Each full, eligible group can settle independently.</p></details>
+<details><summary>Confirm, cancel or recover</summary><p>After registration closes, the Meetup host can confirm a reached goal until the published deadline. The host receives 99% and the reserve. Pledge receives 1% in the event currency. Network fees and the minimum ADA for a separate token fee output appear in the review. The host handles the venue booking.</p><p>Before payout the host can cancel and return everyone’s contributions in one transaction. Anyone can submit returns after a missed goal or confirmation deadline. With two dates, owners reclaim unused funds after expiry from My pledges. Recovery carries a network fee.</p></details>
+<details><summary>Find your plans and receipts</summary><p>Discover lists public plans. My pledges shows activity for your connected wallet. Saved keeps bookmarks on this device. Open Network &amp; receipts for transaction history, contract details and archived pilots. Connecting persists until you disconnect.</p><a class="text-link" href="/pledge/protection">Check the contract references ↗</a></details>
+</div></dialog>
+
+<dialog id="create" aria-labelledby="create-title"><button type="button" class="close" data-action="cancel" aria-label="Close" data-icon="close"></button><div class="content">
+<h2 id="create-title">Create a pledge</h2>
 <form>
-<label>Event format<select name="kind"><option value="flexible">Choose between two dates</option><option value="meetup">Single-date Meetup</option></select></label>
-<label>Activity<input required maxlength="64" name="title" placeholder="Pickleball Doubles"></label>
+<fieldset><legend>Event</legend><div class="create-fields">
+<label>Format<select name="kind"><option value="flexible">Two possible dates</option><option value="meetup">Single-date Meetup</option></select></label>
+<label>Event name<input required maxlength="64" name="title" placeholder="San Diego Meetup"></label>
 <label>Location<input required maxlength="64" name="place" placeholder="Balboa Park"></label>
 <label>Category<select name="category"><option>Sports</option><option>Outdoors</option><option>Art</option><option>Music</option><option>Food</option><option>Learning</option></select></label>
-<label><span data-capacity-label>Seats per session</span><input type="number" min="2" max="12" value="4" step="1" required name="capacity" aria-describedby="capacity-hint"></label>
-<p class="booking-rule" id="capacity-hint">Choose 2–12 seats. Each session can pay out when that many deposits match. The size is fixed when you publish.</p>
-<label data-for-mode="meetup" hidden>Pledge currency<select name="currency" disabled><option value="tADA">Test ADA (tADA)</option><option value="tUSDM">Test USDM (tUSDM)</option></select></label>
-<label><span data-price-label>Deposit per seat in tADA</span><input type="number" min="5" max="1000" value="5" required name="price"></label>
-<label data-for-mode="meetup" hidden>What makes this Meetup go ahead?<select name="threshold" disabled><option value="attendance">Minimum attendance</option><option value="funding">Funding goal</option></select></label>
-<label data-for-mode="meetup" hidden><span data-target-label>Minimum seats to go ahead</span><input type="number" name="target" value="20" required disabled></label>
-<label><span data-first-label>First session · local time</span><input name="early" aria-describedby="meetup-schedule-hint" type="datetime-local" required></label>
+</div></fieldset>
+<fieldset><legend>Seats and pricing</legend><div class="create-fields">
+<label><span data-capacity-label>Seats per session</span><input type="number" min="2" max="12" value="4" step="1" required name="capacity"></label>
+<label data-for-mode="meetup" hidden>Currency<select name="currency" disabled><option value="tADA">tADA</option><option value="tUSDM">tUSDM · Moneta</option><option value="tUSDCx">tUSDCx · Preprod USDCx</option><option value="tiUSD">tiUSD · demo</option></select></label>
+<label><span data-price-label>Price per seat (tADA)</span><input type="number" min="5" max="1000" value="5" required name="price"></label>
+<label data-for-mode="meetup" hidden>Goal type<select name="threshold" disabled><option value="attendance">Attendance</option><option value="funding">Funding</option></select></label>
+<label data-for-mode="meetup" hidden><span data-target-label>Minimum seats</span><input type="number" name="target" value="20" required disabled></label>
+</div></fieldset>
+<fieldset><legend>Schedule <small>Local time</small></legend><div class="create-fields">
+<label><span data-first-label>First session</span><input name="early" aria-describedby="meetup-schedule-hint" type="datetime-local" required></label>
 <label data-for-mode="flexible">Second session<input name="late" type="datetime-local" required></label>
-<label>Close bookings<input name="closes" aria-describedby="meetup-schedule-hint" type="datetime-local" required></label>
-<label data-for-mode="meetup" hidden>Host confirmation deadline<input type="datetime-local" aria-describedby="meetup-schedule-hint" name="confirmBy" required disabled></label>
-<p id="meetup-schedule-hint" class="booking-rule" aria-live="polite" hidden></p>
-<p id="replacement-terms" class="booking-rule" hidden>This replacement starts with a 15-minute booking window for testing. You can change the closing time before signing. The original pledge keeps its own recovery date.</p>
-<p data-for-mode="meetup" hidden>You’ll lock one refundable 3 tADA reserve. Guests can reserve seats or sponsor without attending. Cancel before payout to refund everyone.</p>
-<p data-for-mode="flexible">You’ll lock 3 tADA for each session, 6 tADA total. You can recover unused reserves after booking closes. For early host cancellation and group refunds, choose Single-date Meetup.</p>
-<p class="host-payout" id="host-payout" aria-live="polite"></p>
-<p id="fee-estimate"></p>
+<label>Registration closes<input name="closes" aria-describedby="meetup-schedule-hint" type="datetime-local" required></label>
+<label data-for-mode="meetup" hidden>Confirm by<input type="datetime-local" aria-describedby="meetup-schedule-hint" name="confirmBy" required disabled></label>
+</div><p id="meetup-schedule-hint" class="booking-rule" role="status" hidden></p></fieldset>
+<p id="replacement-terms" class="booking-rule" hidden>Replacement booking window: 15 minutes. Adjust before signing.</p>
+<div class="launch-cost"><p id="host-payout" aria-live="polite"></p><p id="fee-estimate"></p></div>
 <p class="connection-hint" id="create-connection" role="status" hidden></p>
-<button class="primary">Review reserves</button>
-<button type="button" class="secondary" data-action="cancel">Cancel</button>
+<div class="form-actions"><button class="primary">Review pledge</button><button type="button" class="quiet" data-action="guide">Pledge guide</button></div>
 </form></div></dialog>
 <dialog id="review" aria-labelledby="review-title"><div class="content">
 <h2 id="review-title">Review on Preprod</h2><div id="summary"></div>
-<p>Compare the recipients, amounts and fees in your extension. A deposit may remain locked until the deadline. Recovery requires a separate transaction and fee.</p>
+<p>Check the recipients, amounts and fee in your wallet before signing.</p>
 <button class="primary" data-action="sign">Sign in wallet and submit</button>
 <button class="secondary" data-action="cancel">Cancel</button>
 </div></dialog>

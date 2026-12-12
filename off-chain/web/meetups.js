@@ -31,7 +31,8 @@ export function meetupDetails(p,connected,{esc,stamp,inviteControls,contract}) {
     <p class="location">${esc(t.place)} · ${stamp(t.early)} · ${t.price} ${meetupCurrency(t)} per seat</p>
     ${open?inviteControls(p):""}${meetupProgress(p)}
     <p>Registration closes ${stamp(t.closes)}. The host has until ${stamp(t.confirmBy)} to confirm.</p>
-    ${t.currency==="tUSDM" && !closed?'<p>Each seat pledge or sponsorship includes 2 refundable tADA. Your wallet receives that ADA back on payout or refund. <a class="text-link" href="https://tusdm.moneta.global/" target="_blank" rel="noreferrer">Get test USDM ↗</a></p>':""}
+    ${open?'<button class="quiet" data-action="faucet">Get test funds</button>':""}
+    ${meetupCurrency(t)!=="tADA" && !closed?'<p>Each contribution includes 2 refundable tADA.</p>':""}
     ${entries.length?`<p class="my-deposit"><b>Your pledge · ${entries.reduce((s,e)=>s+e.amount,0)/1e6} ${meetupCurrency(t)}</b><span>${entries.reduce((s,e)=>s+e.seats,0)} seats · ${closed?phases[p.phase]:"Held for this Meetup"}</span></p>`:""}
     ${open && remaining>0?`<form class="meetup-contribution" data-contribution="seats"><label>Seats for your party
       <select name="quantity">${Array.from({length:remaining},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("")}</select></label>
@@ -56,18 +57,17 @@ export function updateMeetupForm(form, resetCapacity=false) {
     label.hidden=!active
     for(const control of label.querySelectorAll("input,select")) control.disabled=!active
   }
-  form.querySelector("[data-capacity-label]").textContent=meetup?"Maximum seats":"Seats per session"
-  form.querySelector("[data-first-label]").textContent=meetup?"Meetup date · local time":"First session · local time"
+  form.querySelector("[data-capacity-label]").textContent=meetup?"Capacity (1–30)":"Seats per session (2–12)"
+  form.querySelector("[data-first-label]").textContent=meetup?"Event date":"First session"
   e.capacity.min=meetup?1:2
   e.capacity.max=meetup?30:12
   if(resetCapacity) e.capacity.value=meetup?30:4
   const currency=meetup?e.currency.value:"tADA"
-  form.querySelector("[data-price-label]").textContent="Deposit per seat in "+currency
+  form.querySelector("[data-price-label]").textContent="Price per seat ("+currency+")"
   const attendance=e.threshold.value==="attendance"
-  form.querySelector("[data-target-label]").textContent=attendance?"Minimum seats to go ahead":"Funding goal in "+currency
+  form.querySelector("[data-target-label]").textContent=attendance?"Minimum seats":"Funding goal in "+currency
   e.target.min=attendance?1:5
   e.target.max=attendance?e.capacity.value:100000
-  form.querySelector("#capacity-hint").textContent=meetup?"Registration stays open after the goal is reached. The seat limit is fixed once published.":"Choose 2–12 seats. Each session can pay out when that many deposits match."
 }
 
 export function updateMeetupSchedule(form) {
@@ -75,7 +75,7 @@ export function updateMeetupSchedule(form) {
   const schedule={closes:Date.parse(e.closes.value),confirmBy:Date.parse(e.confirmBy.value),early:Date.parse(e.early.value)}
   const active=e.kind.value==="meetup"
   const issue=active && Object.values(schedule).every(Number.isFinite) ? meetupScheduleIssue(schedule,Date.now()) : undefined
-  let message=issue?.message || "Once bookings close, you have until the confirmation deadline to sign the payout. If that deadline passes, anyone can trigger refunds."
+  let message=issue?.message || ""
   if (issue?.earliest) message+=" Earliest deadline: "+new Date(issue.earliest).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})+"."
   for (const field of Object.keys(schedule)) {
     const invalid=issue?.field===field
@@ -83,7 +83,7 @@ export function updateMeetupSchedule(form) {
     if (invalid) e[field].setAttribute("aria-invalid","true")
     else e[field].removeAttribute("aria-invalid")
   }
-  hint.hidden=!active
+  hint.hidden=!active || !issue
   hint.textContent=active?message:""
   hint.classList.toggle("invalid",!!issue)
 }

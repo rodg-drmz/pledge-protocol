@@ -1,7 +1,8 @@
-import {formatTUsdm,meetupCurrency,tUsdmUnit} from "../src/meetup-currency.ts"
+import {formatToken,meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency.ts"
 import {meetupTemplate,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
 import {defaultCapacity, minCapacity, maxCapacity} from "../src/match.ts"
 import {sessionPayout} from "../src/plans.ts"
+import {setupFaucet} from "./faucet.js"
 import {initExamples, selectExample} from "./examples.js"
 import {icon, categories} from "./art.js"
 import {readPledgeItem, walletProviders, connectTestWallet, restoreTestWallet, verifyAccount, cardanoAddressToBech32} from "./wallet.js"
@@ -21,7 +22,7 @@ const presets = [
   ["Learning", "Creative Coding", "East Village", 8]
 ].map(([category,title,place,price]) => ({id:"template-"+category, template:true, terms:{category,title,place,price}}))
 
-let connected, review, ledger, ready=false, signing=false, connecting=false, refreshing
+let faucet, connected, review, ledger, ready=false, signing=false, connecting=false, refreshing
 const walletChoiceKey="pledge:preprod:wallet"
 let preferredWallet=null, restoring=false, connectionAttempt=0, discoveryTimer, storageWritable=true
 function readWalletChoice() {
@@ -284,7 +285,7 @@ function viewPlan(p) {
       <button class="primary" data-use="${p.id}">Create this pledge</button>`,cover)
     return
   }
-  if (isMeetup(p)) { detail(t.title,meetupDetails(p,connected,{esc,stamp,inviteControls,contract:t.currency==="tUSDM"?ledger?.usdmEscrow:ledger?.meetupEscrow}),cover); return }
+  if (isMeetup(p)) { detail(t.title,meetupDetails(p,connected,{esc,stamp,inviteControls,contract:ledger?.meetupEscrows?.[meetupCurrency(t)]??(t.currency==="tUSDM"?ledger?.usdmEscrow:ledger?.meetupEscrow)}),cover); return }
   const owner=connected?.addr.slice(2,58)
   const mine=p.seats.filter(s=>s.owner===owner)
   const previous=(p.pastSeats??[]).filter(s=>s.owner===owner)
@@ -316,7 +317,7 @@ function viewPlan(p) {
       <button class="primary" data-action="join" disabled>${connected?"Review "+t.price+" tADA deposit":"Connect wallet to join"}</button>`:""}
     ${progressRows(p,true)}
     <p class="close-time">${p.expired?"Each owner can now sign to recover an unspent deposit.":"A full session can pay the host before the deadline. This flexible-date pledge has no early cancellation. Once booking closes, guests can recover unused deposits and the host can recover unused reserves."} The host handles the venue reservation separately.</p>
-    ${!retired && !p.expired && allowed.length?inviteControls(p):""}${policy}
+    ${!retired && !p.expired && allowed.length?inviteControls(p)+'<button class="quiet" data-action="faucet">Get test funds</button>':""}${policy}
     <button class="quiet refresh-availability" data-action="refresh">Refresh availability</button>
     <details><summary>On-chain references</summary><a class="text-link" href="https://preprod.cardanoscan.io/transaction/${p.hash}" target="_blank" rel="noopener noreferrer">View the pledge on Cardanoscan ↗</a><p>Host wallet · ${esc(p.venue)}</p>${p.slots.map(s=>`<p>${sessionName[s.slot]} · ${s.ref}</p>`).join("")}
       ${p.seats.map(s=>`<p>${seatLabel(s.quantity??1)} · ${choiceLabel[choiceOf(s.choices)]} · ${s.ref}</p>`).join("")}</details></section>`, cover)
@@ -478,6 +479,7 @@ function disconnect() {
   renderConnection()
 }
 function renderConnection() {
+  if ($("#faucet").open) faucet.refresh(true)
   renderWallet()
   render()
   redrawPlan()
@@ -577,21 +579,23 @@ function payoutCopy(price,capacity) {
   const {gross,fee,host,withReserve}=sessionPayout(price,capacity)
   return `${capacity} deposits total ${gross} tADA. Pledge earns 1% (${fee.toFixed(2)} tADA). The host earns ${host.toFixed(2)} tADA and receives the full 3 tADA reserve back, for ${withReserve.toFixed(2)} tADA in total. Network fees are separate.`
 }
+function formatReviewAsset(asset) {
+  const currency=Object.keys(tokenUnits).find(c=>tokenUnits[c]===asset.unit)
+  return currency?" + "+formatToken(asset.quantity)+" "+currency:" + "+esc(asset.quantity)+" × "+esc(asset.unit)
+}
 function hostPayout() {
   const hint=$("#create-connection")
   hint.hidden=!ledger || ledger.feeBps===100
   hint.textContent=hint.hidden?"":restartNotice
   const form=$("#create form")
   if(form.elements.kind.value==="meetup"){
-    const e=form.elements, threshold=e.threshold.value==="attendance"?"seats":e.currency.value
-    $("#host-payout").textContent=`Goal: ${e.target.value} ${threshold}. Capacity: ${e.capacity.value} seats. The host receives 99% of seat pledges and sponsorships on confirmation, plus the reserve.`
-    $("#fee-estimate").textContent=e.currency.value==="tUSDM"?"Each contribution adds 2 tADA, returned to the guest on payout or refund. If the treasury is separate, the confirming wallet also supplies the minimum ADA to deliver its token fee.":ledger?.treasury===connected?.bech32 && ledger?.feeAccounts?.meetup===null?"The Settings wallet also opens the reusable 2 tADA Meetup fee balance.":""
+    const e=form.elements
+    $("#host-payout").textContent="Refundable reserve: 3 tADA · 1% fee on payout."
+    $("#fee-estimate").textContent=e.currency.value==="tADA" && ledger?.treasury===connected?.bech32 && ledger?.feeAccounts?.meetup===null?"Settings wallet setup: 2 additional tADA.":""
     return
   }
-  const price=form.elements.price
-  const seats=$("#create form").elements.capacity
-  const capacity=Number(seats.value)
-  $("#host-payout").textContent=price.value && price.validity.valid && seats.validity.valid?payoutCopy(Number(price.value),capacity):""
+  const capacity=Number(form.elements.capacity.value)
+  $("#host-payout").textContent="Refundable reserves: 6 tADA across two dates · 1% fee on payout."
   const feeAccount=ledger?.feeAccounts && "party" in ledger.feeAccounts?ledger.feeAccounts.party:ledger?.feeAccounts && "bundled" in ledger.feeAccounts?ledger.feeAccounts.bundled:capacity===defaultCapacity?ledger?.feeBalance:ledger?.feeAccounts?.sized
   $("#fee-estimate").textContent=ledger?.treasury===connected?.bech32 && ledger?.feeBps===100 && feeAccount===null?
     "The Settings wallet also supplies a one-time 2 tADA balance for this contract to collect small fees.":""
@@ -648,8 +652,9 @@ async function prepare(data) {
   }
   checkCurrentWallet(account)
   const plan=activities().find(p=>p.hash===data.parent)
-  if((data.meetupTerms?.currency==="tUSDM" || plan?.terms.currency==="tUSDM") && draft.settlementAsset!==tUsdmUnit)
-    throw Error("This coordinator could not verify the Preprod tUSDM asset. Refresh before reviewing again.")
+  const selectedCurrency=meetupCurrency(data.meetupTerms??plan?.terms)
+  if(isStableCurrency(selectedCurrency) && draft.settlementAsset!==tokenUnits[selectedCurrency])
+    throw Error("This coordinator could not verify the selected Preprod asset. Refresh before reviewing again.")
   review=draft
   const isJoin=data.action==="join" && plan
   const meetupTitles={meetupCreate:"Review Meetup launch",meetupJoin:data.quantity===0?"Review sponsorship":"Review seat pledge",meetupCancel:"Cancel Meetup and refund everyone?",meetupReturn:"Review refunds to everyone",meetupConfirm:"Confirm Meetup and pay the host?"}
@@ -659,7 +664,7 @@ async function prepare(data) {
     <p>${data.quantity>1?(data.together?"Your whole party must go to the same session.":"Each seat can settle independently."):"This deposit can pay for one seat."} A session needs all ${plan.terms.capacity??defaultCapacity} seats funded before ${stamp(plan.terms.closes)}. The host then arranges the booking. You can reclaim any unused deposits after the deadline.</p>
     <details><summary>Verify transaction terms</summary><p>${esc(review.summary)}</p></details>`:`<p>${esc(review.summary)}</p>`}
     <p>Network fee <b>${money(review.fee)}</b><br>Collateral at risk on script failure <b>${money(review.collateral)}</b></p>
-    ${review.outputs.map(o=>`<p><b>${o.change?"Change":"Output"} · ${money(o.lovelace)}${(o.assets??[]).map(a=>a.unit===tUsdmUnit?" + "+formatTUsdm(a.quantity)+" tUSDM":" + "+esc(a.quantity)+" × "+esc(a.unit)).join("")}</b><br>${esc(o.address)}</p>`).join("")}
+    ${review.outputs.map(o=>`<p><b>${o.change?"Change":"Output"} · ${money(o.lovelace)}${(o.assets??[]).map(a=>formatReviewAsset(a)).join("")}</b><br>${esc(o.address)}</p>`).join("")}
     <details><summary>Unsigned transaction ID</summary>${review.hash}</details>`
   show("review")
 }
@@ -710,6 +715,7 @@ function focusView() {
   window.scrollTo(0,0)
 }
 function start() {
+  faucet=setupFaucet({call,account:()=>connected,verify,walletDialog,show})
   const invitePath=location.pathname.match(/^\/pledge\/invite\/([a-f0-9]{64})$/i)
   if (invitePath) history.replaceState(null,"","/pledge/"+(location.hash || "#invite/"+invitePath[1].toLowerCase()))
   initExamples()
@@ -775,6 +781,15 @@ function start() {
     }
     if (open) return viewPlan(templatesAndPlans().find(p=>p.id===open))
     if (use) return create([meetupTemplate,...presets].find(p=>p.id===use))
+    if (action==="guide") return show("pledge-guide")
+    if (action==="faucet"){
+      if($("#wallet").open)$("#wallet").close()
+      const parent=b.closest(".plan")?.dataset.parent
+      return faucet.open(activities().find(p=>p.hash===parent)?.terms.currency)
+    }
+    if (action==="claim-funds") return faucet.claim()
+    if (action==="refresh-funds") return faucet.refresh()
+    if (action==="copy-faucet") return faucet.copy()
     if (action==="retry-invite") return openInvite()
     if (action==="copy-invite" || action==="share-invite") {
       const input=b.closest(".invite").querySelector("input")
@@ -850,6 +865,8 @@ function start() {
       if ($("#detail").open) $("#detail").close()
       focusView()
       if (location.hash==="#wallet") walletDialog()
+      if (location.hash==="#guide") show("pledge-guide")
+      if (location.hash==="#faucet") faucet.open()
     }
   })
   $("#detail").addEventListener("close",()=>{
@@ -861,6 +878,8 @@ function start() {
   if (isPlanLink(location.hash)) openInvite()
   else {
     if (location.hash==="#wallet") walletDialog()
+      if (location.hash==="#guide") show("pledge-guide")
+      if (location.hash==="#faucet") faucet.open()
     if (["#examples","#sailing-example"].includes(location.hash)) focusView()
     refresh()
   }

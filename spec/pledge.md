@@ -79,6 +79,12 @@ A host chooses one currency when opening a single-date Meetup. Test ADA uses the
 - The host may cancel before payout. Anyone may trigger returns after a missed goal or confirmation deadline. In one transaction, each original address receives its exact tUSDM and 2 tADA, and the host receives the reserve. Returns work during a Settings pause. A successful payout ends escrow protection.
 - Changing the token policy or name changes the script hash. Mainnet USDM requires a separate deployment. The existing flexible-date validator continues to accept test ADA.
 
+## Additional Meetup currencies and the test faucet
+
+The shared `meetup_token` validator binds an asset policy and asset name when deriving the script address. The coordinator publishes two accepted instances, Preprod USDCx (`d8906ca5c7ba124a0407a32dab37b2c82b13b3dcd9111e42940dcea4.5553444378`) and Hyperfluid demo tiUSD (`d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d.7469555344`). Both use six decimal places and the same roster, deadline, fee and refund rules as tUSDM. Only the selected unit can pay for this event. The original tUSDM validator and existing ADA deployments retain their addresses.
+
+The Preprod dispenser transfers existing inventory from a separate wallet. Claiming requires a short-lived CIP-30 message signature over the receiving address, selected amounts and expiration. The payment key can claim once per rolling 24 hours. Twenty claims across that interval cap spend from the dispenser. A claim can request all four assets, ADA alone, or ADA with one token. The faucet pays the network fee, persists the transaction ID before submission and verifies its outputs before marking funds delivered. Its disposable test key has no protocol authority.
+
 ## Archived deployments
 
 The original zero-fee pilot and the earlier fixed, sized and bundled single-seat versions are closed to new pledges. Receipts, validators and existing settlement and recovery rules are retained. The old four-seat fee balance can release accrued fees only. Its collection rule recreates exactly 2 tADA under the same script and datum.

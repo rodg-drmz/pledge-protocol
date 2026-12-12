@@ -1,3 +1,5 @@
+import {Faucet} from "./faucet.js";
+import {join} from "node:path";
 import {isMeetupAction} from "./meetup.js";
 import {config} from "dotenv";
 import type {IncomingMessage, ServerResponse} from "node:http";
@@ -20,7 +22,9 @@ if(publicOrigin && (!publicOrigin.startsWith("https://") || new URL(publicOrigin
 export const sharedPilotOrigin=publicOrigin?undefined:process.env.PLEDGE_SHARED_PILOT_ORIGIN;
 if(sharedPilotOrigin && (!sharedPilotOrigin.startsWith("https://") || new URL(sharedPilotOrigin).origin!==sharedPilotOrigin))
   throw Error("PLEDGE_SHARED_PILOT_ORIGIN must be an HTTPS origin.");
-const publicAction=(action:string)=>isMeetupAction(action)||["status","join","create","settle","refund","submit"].includes(action);
+let dispenser:Faucet|undefined;
+const faucetActions=["faucetStatus","faucetChallenge","faucetClaim","faucetReceipt"];
+const publicAction=(action:string)=>faucetActions.includes(action)||isMeetupAction(action)||["status","join","create","settle","refund","submit"].includes(action);
 async function hostedRequest(data:Record<string,unknown>){
   try {
     const response=await fetch(sharedPilotOrigin+"/pledge/chain",{method:"POST",redirect:"error",
@@ -87,6 +91,12 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
         res.writeHead(hosted.status).end(JSON.stringify(hosted.body));return;
       }
     }
+    if(faucetActions.includes(action)){
+      dispenser??=new Faucet(new Demeter("preprod",key!),join(process.env.PLEDGE_DATA_DIR || ".preprod","faucet"));
+      const result=action==="faucetStatus"?await dispenser.status():action==="faucetChallenge"?dispenser.challenge(data.address,data.choice):
+        action==="faucetReceipt"?await dispenser.receipt(data.address):await dispenser.claim(data.address,data.choice,data.expires,data.ticket,data.signature);
+      res.end(JSON.stringify(result??{}));return;
+    }
     const result=action==="status"?await pilot.status():
       action==="submit"?await pilot.submit(data):await pilot.prepare(data);
     res.end(JSON.stringify(result));
@@ -100,6 +110,7 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
       }));return;
     }
     const error=e instanceof UserError?e.message:
+      faucetActions.includes(action)?"The faucet is temporarily unavailable. Refresh to check your claim.":
       action==="submit"?"Submission not verified. Check the transaction hash before retrying.":
       e instanceof DemeterReadError?e.message:
       action==="refund" && TxBuildError.is(e,"INSUFFICIENT_FUNDS")?"The wallet inputs available for network fees are insufficient. The full deposit is reserved for its owner.":
