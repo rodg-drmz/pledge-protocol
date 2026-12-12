@@ -18,7 +18,7 @@ For a loopback preview that shares the hosted pilot’s invites, availability an
 
 - [Join the DRMZ Tester Meetup](https://pledge-preprod-production.up.railway.app/pledge/invite/c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2). Connect a Preprod wallet, choose **Get test funds**, then review one seat at 10 Demo tUSDM and 2 refundable tADA. Registration closes December 19, 2026 at 5 p.m. Pacific.
 - [Try Sunset Sailing without a wallet](https://pledge-preprod-production.up.railway.app/pledge/#sailing-example). Compare two single pledges with a couple who need the same sailing.
-- [Discover or host a Preprod pledge](https://pledge-preprod-production.up.railway.app/pledge/#discover). A funded invite opens the wallet flow. A template opens a host draft.
+- [Discover or host a Preprod pledge](https://pledge-preprod-production.up.railway.app/pledge/#discover). Open a live invite to review its terms. Use **Share invite → Show QR** to display it or download a PNG for a slide or flyer. **Host from a template** opens an editable draft.
 - [Check the contract, Settings and receipts](https://pledge-preprod-production.up.railway.app/pledge/protection).
 
 On the hosted site, guests use their own CIP-30 wallet in a compatible browser, set it to Cardano Preprod, and fund it with [the Pledge starter pack](https://pledge-preprod-production.up.railway.app/pledge/#faucet). The hosted coordinator supplies Demeter access. Allow for a network fee and separate ADA-only collateral when spending from a contract.
@@ -74,6 +74,8 @@ Recorded public transactions include the [Settings launch](https://preprod.carda
 
 ## Try three simulations
 
+The public [How it Works page](https://pledge-preprod-production.up.railway.app/pledge/#how) shows actual Meetup payouts and refunds, with a transaction receipt for each completed outcome. An unspent Meetup awaiting refunds links to its current terms.
+
 Open [the examples in How it Works](http://127.0.0.1:4173/preprod.html#examples). Sunset Sailing shows how a flexible deposit can fill either group once. Pickleball Doubles lets you fill a session, submit its payout, and simulate the host sharing a court reservation. A live payout sends the deposits to the host, less the 1% protocol fee, and returns the session reserve. The venue and host arrange the reservation separately. Pottery Workshop lets you advance to the deadline and claim a seat deposit. Each example runs in the browser with simulated funds.
 
 ## Share a Preprod invite
@@ -109,3 +111,5 @@ The tracked root `.env` contains public network defaults only. Keep private conf
 ## Origins
 
 The [initial commit](https://github.com/rodg-drmz/pledge-protocol/commit/c4ea0193893820bc4622a52c2fae5345117f5132) contains the [cardano-init](https://github.com/input-output-hk/cardano-init) v0.6.1 output for the contracts-library and Yaci options. It includes Aiken, MeshJS, Yaci DevKit, the gift-card example and [ContractsLibrary](https://github.com/input-output-hk/contracts-library) Settings. Those components and their example tests are upstream work. The library is a preview and unaudited.
+
+Invite QR codes are generated in the browser with Kazuhiko Arase’s [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator), released under the MIT license.

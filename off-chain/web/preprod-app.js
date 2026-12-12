@@ -2,6 +2,8 @@ import {formatToken,meetupCurrency,tokenUnits,isStableCurrency} from "../src/mee
 import {meetupTemplate,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
 import {defaultCapacity, minCapacity, maxCapacity} from "../src/match.ts"
 import {sessionPayout} from "../src/plans.ts"
+import {acceptsContribution,featuredOrder,preprodOutcomes} from "./catalog.js"
+import {drawInviteQr,invitePoster} from "./invite-qr.js"
 import {setupFaucet} from "./faucet.js"
 import {initExamples, selectExample} from "./examples.js"
 import {icon, categories} from "./art.js"
@@ -21,6 +23,9 @@ const presets = [
   ["Food", "Fresh Pasta Class", "Little Italy", 15],
   ["Learning", "Creative Coding", "East Village", 8]
 ].map(([category,title,place,price]) => ({id:"template-"+category, template:true, terms:{category,title,place,price}}))
+
+const twoDateTemplate={id:"template-drmz-dates",template:true,label:"DRMZ Meetup · Two dates",terms:{category:"Learning",title:"DRMZ Meetup",place:"North Park",price:10,capacity:4}}
+const templates=[twoDateTemplate,meetupTemplate,...presets]
 
 let faucet, connected, review, ledger, ready=false, signing=false, connecting=false, refreshing
 const walletChoiceKey="pledge:preprod:wallet"
@@ -77,7 +82,7 @@ async function call(data) {
 }
 
 const activities = () => [...(ledger?.plans??[]), ...(ledger?.meetups??[])]
-const templatesAndPlans = () => [...activities().map(p=>({...p,id:p.hash})), meetupTemplate, ...presets]
+const templatesAndPlans = () => [...activities().map(p=>({...p,id:p.hash})), ...templates]
 const userOwns = p => connected && !p.template && (p.venue===connected.bech32 || (isMeetup(p)?p.entries.some(e=>e.address===connected.bech32):[...p.seats,...(p.pastSeats||[])].some(s=>s.owner===connected.addr.slice(2,58))))
 const isPlanLink = hash => /^#(?:invite|relaunch)\//.test(hash)
 const tab = () => document.body.dataset.page==="protection"?"protection":isPlanLink(location.hash)?"discover":
@@ -89,15 +94,10 @@ const sessionName = {early:"Early", late:"Late"}
 const choiceLabel = {early:"Early only",late:"Late only",either:"Either time"}
 const choiceOf = choices => choices.length===2 ? "either" : choices[0]
 
-const testerMeetup="c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2"
-function hasOpenSeats(p) {
-  if(p.template || p.terms.closes<=Date.now()) return false
-  return isMeetup(p) ? p.phase==="open" && p.seats<p.terms.capacity :
-    p.feeBps===100 && !p.expired && p.slots.some(s=>s.joinable)
-}
 export function livePlan(plans=activities()) {
-  const open=plans.filter(hasOpenSeats)
-  return open.find(p=>p.hash===testerMeetup) || open.find(p=>p.terms.title==="Sunset Sailing") || open[0]
+  const open=plans.filter(p=>acceptsContribution(p) && (!isMeetup(p) || p.seats<p.terms.capacity))
+  const [flexible,single]=featuredOrder(plans)
+  return open.find(p=>p.hash===flexible) || open.find(p=>p.hash===single) || open[0]
 }
 
 function coverPhoto(category) {
@@ -183,13 +183,13 @@ function progressRows(p,full=false) {
 function card(p,featured=false) {
   const {title, category, place, price, early, late}=p.terms
   const dateText=isMeetup(p)?(p.template?"Choose one Meetup date":stamp(early)):p.template?"Choose two session times":day(early)+(day(early)===day(late)?"":" / "+day(late))
-  const accepting=!p.template && (isMeetup(p)?p.phase==="open":!p.expired && p.feeBps===100 && p.slots.some(s=>s.joinable))
+  const accepting=acceptsContribution(p)
   const hasDeposit=!p.template && !isMeetup(p) && connected && p.seats.some(s=>s.owner===connected.addr.slice(2,58))
   const closedLabel=isMeetup(p)?"View Meetup":p.expired && hasDeposit?"Recover my deposit":p.expired?"View result & recovery":"View sessions"
   return `<article class="${featured?"featured-pledge":""}">
-    <div class="cover">${coverPhoto(category)}<span class="badge">${p.template?"Template":p.feeBps===100?"Preprod pledge":"Previous pilot"} · ${esc(category)}</span>
+    <div class="cover">${coverPhoto(category)}<span class="badge">${p.template?"Template":isMeetup(p)?"Single date":p.partySeats?"Two dates":"Previous pilot"} · ${esc(category)}</span>
       <button class="save" data-save="${p.id}" aria-label="Save ${esc(title)}" aria-pressed="${saved.has(p.id)}">${icon("bookmark")}</button></div>
-    <div class="info"><div class="row"><h3><button data-open="${p.id}">${esc(title)}</button></h3><strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong></div>
+    <div class="info"><div class="row"><h3><button data-open="${p.id}">${esc(p.label??title)}</button></h3><strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong></div>
     <p>${icon("pin")}${esc(place)}</p><p>${icon("calendar")}${dateText}</p>
     ${p.template?'<div class="foot">'+icon("group")+'Host this activity'+icon("arrow")+'</div>':progressRows(p)+`<div class="view-sessions">${accepting?`<button class="invite-action" data-invite="${p.hash}">Share invite</button><span>${isMeetup(p)?"View Meetup":"View sessions"} ${icon("arrow")}</span>`:`<button class="invite-action" data-open="${p.hash}">${closedLabel} ${icon("arrow")}</button>`}</div>`}
     </div></article>`
@@ -207,27 +207,38 @@ function render() {
   $("#catalog").hidden=guide || protection
   const titles={protection:"How your pledge is protected",how:"How it works",discover:"Discover pledges",mine:"My pledges",saved:"Saved pledges"}
   document.title=titles[view]+" · Pledge"
+  if (guide) {
+    const outcomes=preprodOutcomes(ledger?.meetups??[])
+    $("#outcome-list").innerHTML=outcomes.map(o=>`<li><small>${esc(o.progress)}</small><h3>${esc(o.title)}</h3><p>${esc(o.body)}</p>
+      ${o.receipt?`<a class="text-link" target="_blank" rel="noopener noreferrer" href="https://preprod.cardanoscan.io/transaction/${o.receipt}">${o.action} ↗</a>`:`<button class="text-link" data-open="${o.pledge}">View pledge →</button>`}</li>`).join("")
+    $("#preprod-outcomes").hidden=!outcomes.length
+  }
   if (guide || protection) return
   const browsing=view==="discover"
   $("#heading").textContent=titles[view]
-  $("#catalog-intro").textContent=browsing?"Explore group plans or use an activity template to host your own.":
+  $("#catalog-intro").textContent=browsing?"Join an open plan or start one from a template.":
     view==="mine"?"Your hosted activities and the seats you’ve pledged for.":"Activities you’ve bookmarked on this device."
   $("#chips").innerHTML=categories.map(c=>`<button data-filter="${c}" aria-pressed="${filter===c}">${icon(c)}${c}</button>`).join("")
   const list=templatesAndPlans().filter(p=>
-    (p.template || isMeetup(p) || p.partySeats) &&
-    (browsing || (view==="saved"?saved.has(p.id):userOwns(p))) &&
+    (browsing ? p.template || acceptsContribution(p) : view==="saved"?saved.has(p.id):userOwns(p)) &&
     (filter==="All" || filter===p.terms.category) && (p.terms.title+" "+p.terms.place).toLowerCase().includes(q)
   )
-  list.sort((a,b)=>Number(!!a.template)-Number(!!b.template) ||
-    (browsing && sort==="soon" ? Number(hasOpenSeats(b))-Number(hasOpenSeats(a)) : 0) || (sort==="price"?a.terms.price-b.terms.price:
+  const featured=featuredOrder(activities())
+  const rank=p=>p.hash===featured[0]?0:p.hash===featured[1]?1:2
+  list.sort((a,b)=>(browsing && sort==="featured"?rank(a)-rank(b):0) || (sort==="price"?a.terms.price-b.terms.price:
     sort==="full"?seatCount(b)-seatCount(a):(a.terms.early || 0)-(b.terms.early || 0)))
   const empty=q || filter!=="All"?'No matching pledges. <button data-action="reset">Clear filters</button>':
     view==="saved"?"Use the bookmark on a pledge to save it here.":connected?"Your hosted pledges and active deposits will appear here.":
     '<button data-action="wallet">Connect your wallet</button> to see your pledges.'
   const published=list.filter(p=>!p.template), templates=list.filter(p=>p.template)
-  const templateHeading=browsing && templates.length?'<h3 class="grid-heading">Host from a template</h3>':""
-  $("#results").innerHTML=published.map(p=>card(p,browsing && published.length===1)).join("") +
-    templateHeading + templates.map(p=>card(p)).join("") || '<div class="empty">'+empty+'</div>'
+  const hostHeading=browsing && templates.length?'<h2 class="grid-heading">Host from a template</h2>':""
+  const openHeading=browsing?'<h2 class="grid-heading">Open for pledges</h2>':""
+  const noOpen=!ledger || ledger.sharedUnavailable ? (networkState.startsWith("Checking")?"Checking open pledges…":"Live availability is unavailable. Refresh to try again.") :
+    q || filter!=="All"?empty:"No pledges are open right now."
+  $("#results").innerHTML=openHeading + (published.map(p=>card(p,browsing && published.length===1)).join("") ||
+    (browsing?`<div class="empty">${noOpen}</div>`:"")) +
+    hostHeading + templates.map(p=>card(p)).join("") || '<div class="empty">'+empty+'</div>'
+
 }
 function detail(title,body,cover="") {
   $("#detail").innerHTML=`<button class="close" aria-label="Close" data-action="cancel">${icon("close")}</button>${cover}<div class="content"><h2 id="detail-title">${esc(title)}</h2>${body}</div>`
@@ -246,6 +257,7 @@ function inviteControls(pledge) {
   return `<details class="invite"><summary>Share invite</summary>
     <p>${local?"This preview runs on your device. This link reopens the pledge here. Inviting someone on another device requires a public Pledge URL.":"Send this link in a message or add it to your event page. Guests can see the pledge before connecting a wallet."}</p>
     <div><input readonly aria-label="Pledge invite link" value="${esc(url.href)}"><button type="button" class="quiet" data-action="copy-invite">Copy link</button></div>
+    ${!local?'<button type="button" class="secondary" data-action="show-qr" aria-haspopup="dialog">Show QR</button>':""}
     ${!local && navigator.share?'<button type="button" class="quiet" data-action="share-invite">Share to an app…</button>':""}</details>`
 }
 async function openInvite() {
@@ -289,7 +301,7 @@ function viewPlan(p) {
   const cover='<div class="banner">'+coverPhoto(t.category)+'</div>'
   const where=`<p class="location">${icon("pin")}${esc(t.place)} · ${t.price} ${meetupCurrency(t)} per seat</p>`
   if (p.template) {
-    detail(t.title, where+`<p>${isMeetup(p)?"Host one Meetup for up to 30 guests. Set an attendance minimum or a funding goal and accept sponsorships.":"Pick two times and publish your own pledge on Preprod."}</p>
+    detail(p.label??t.title, where+`<p>${isMeetup(p)?"Host one Meetup for up to 30 guests. Set an attendance minimum or a funding goal and accept sponsorships.":"Pick two times and publish your own pledge on Preprod."}</p>
       <button class="primary" data-use="${p.id}">Create this pledge</button>`,cover)
     return
   }
@@ -420,7 +432,7 @@ async function refresh() {
       renderNetwork()
       if ($("#create").open) hostPayout()
       updateSpotlight()
-      if (JSON.stringify(ledger)!==before) render()
+      if (!ledger || JSON.stringify(ledger)!==before) render()
     }
   })()
   try { await refreshing } finally { refreshing=undefined }
@@ -622,7 +634,7 @@ function create(p) {
   const now=Date.now()
   const closes=now+(replacement?15*60000:24*3600000)
   const keepTimes=replacement && p.terms.early>closes && p.terms.late>p.terms.early
-  for (const [key,time] of [["closes",closes],["confirmBy",closes+6*3600000],["early",keepTimes?p.terms.early:now+48*3600000],["late",keepTimes?p.terms.late:now+51*3600000]]) {
+  for (const [key,time] of [["closes",closes],["confirmBy",closes+6*3600000],["early",keepTimes?p.terms.early:now+48*3600000],["late",keepTimes?p.terms.late:now+(p?.id===twoDateTemplate.id?72:51)*3600000]]) {
     const date=new Date(Math.ceil(time/60000)*60000)
     form.elements[key].value=new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
   }
@@ -797,7 +809,7 @@ function start() {
       return
     }
     if (open) return viewPlan(templatesAndPlans().find(p=>p.id===open))
-    if (use) return create([meetupTemplate,...presets].find(p=>p.id===use))
+    if (use) return create(templates.find(p=>p.id===use))
     if (action==="guide") return show("pledge-guide")
     if (action==="faucet"){
       if($("#wallet").open)$("#wallet").close()
@@ -805,6 +817,18 @@ function start() {
     }
     if (action==="claim-funds") return faucet.claim()
     if (action==="retry-invite") return openInvite()
+    if (action==="show-qr") {
+      const url=b.closest(".invite").querySelector("input").value
+      const canvas=$("#invite-qr canvas"), download=$("#qr-download")
+      try {
+        drawInviteQr(canvas,url)
+        download.href=invitePoster(canvas,$("#detail-title").textContent).toDataURL("image/png")
+        download.download="pledge-"+new URL(url).pathname.split("/").at(-1).slice(0,12)+".png"
+        $("#qr-title").textContent=$("#detail-title").textContent
+        show("invite-qr")
+      } catch { message("Couldn’t display the QR code. Use Copy link to share this invite.") }
+      return
+    }
     if (action==="copy-invite" || action==="share-invite") {
       const input=b.closest(".invite").querySelector("input")
       if (action==="share-invite") {

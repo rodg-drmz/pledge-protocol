@@ -42,6 +42,10 @@
 </ol>
 <div class="chain-note"><span class="chain-symbol" aria-hidden="true">◇</span><div><h3>Why one deposit can back either time</h3><p>For flexible-date plans, Cardano’s eUTXO model records each deposit as a separate output. Its spending rules tie it to the sessions you chose. If the early group uses your deposit, the late group needs someone else’s to fill that seat. Both sessions can go ahead when each has its own full group.</p></div></div>
 <div id="guide">
+<section id="preprod-outcomes" aria-labelledby="outcome-title" hidden>
+<h2 id="outcome-title">See what happened on Preprod</h2>
+<ul id="outcome-list"></ul>
+</section>
 <section class="practice" id="examples" aria-labelledby="practice-title">
 <h2 id="practice-title" tabindex="-1">Try a pledge</h2>
 <p>Try matching a group, paying a host, or claiming a deposit back. All three examples use simulated funds and work without a wallet.</p>
@@ -64,17 +68,23 @@
 </section><aside class="guide-next"><h3>Try it on Preprod</h3><p>Open a pledge to see its actual deposits, available sessions, and deadline.</p><a class="section-link" href="#discover">Discover pledges <span data-icon="arrow"></span></a></aside></div>
 </div></section>
 <section id="catalog" aria-labelledby="heading">
-<div class="catalog-head"><div><h1 id="heading" tabindex="-1">Discover pledges</h1><p id="catalog-intro">Explore group plans or use an activity template to host your own.</p></div>
+<div class="catalog-head"><div><h1 id="heading" tabindex="-1">Discover pledges</h1><p id="catalog-intro">Join an open plan or start one from a template.</p></div>
 <div class="catalog-actions"><button type="button" class="primary create-pledge" data-action="create"><span data-icon="plus"></span>Create a Pledge</button></div></div>
 <nav class="catalog-nav" aria-label="Pledge collections"><a href="#discover">Browse all</a><a href="#mine">My pledges</a><a href="#saved">Saved</a></nav>
 <div class="catalog-tools"><label class="search"><span data-icon="search"></span><input type="search" placeholder="Search activities or places" aria-label="Search pledges or places"></label>
-<label class="sort"><span data-icon="sort"></span><select aria-label="Sort pledges"><option value="soon">Soonest</option><option value="price">Lowest deposit</option><option value="full">Most joined</option></select></label></div>
+<label class="sort"><span data-icon="sort"></span><select aria-label="Sort pledges"><option value="featured">Featured</option><option value="soon">Soonest</option><option value="price">Lowest deposit</option><option value="full">Most joined</option></select></label></div>
 <div class="filters"><div id="chips"></div></div>
 <div class="grid" id="results" aria-live="polite">Loading pledges…</div>
 </section>
 <footer><span>Pledge by <a href="https://drmz.tech/">DRMZ</a></span><div id="mode"><span>Cardano Preprod · Test funds</span><button data-action="network">Network &amp; receipts</button></div><a href="/pledge/protection">How your pledge is protected</a><button class="quiet" data-action="guide">Pledge guide</button><a href="#examples">Try the simulations</a></footer>
 </main>
 <dialog id="detail" aria-labelledby="detail-title"></dialog>
+<dialog id="invite-qr" aria-labelledby="qr-title" aria-describedby="qr-help">
+<button class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
+<div class="content"><h2 id="qr-title"></h2><p class="qr-network">Cardano Preprod</p>
+<canvas role="img" aria-label="QR code for this pledge invite"></canvas>
+<p id="qr-help">Scan to open the invite and see the terms.</p>
+<a id="qr-download" class="secondary" download>Download QR</a></div></dialog>
 <dialog id="wallet" aria-labelledby="wallet-title">
 <button class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
 <div class="content"><h2 id="wallet-title">Connect wallet</h2>
@@ -126,7 +136,7 @@
 <dialog id="pledge-guide" aria-labelledby="guide-title"><button class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
 <div class="content"><h2 id="guide-title">Pledge guide</h2>
 <details open><summary>Get started on Preprod</summary><p>Switch your Cardano wallet to Preprod and connect. Choose Get test funds inside a live invite or Create a Pledge. Pledge pays the network fee and sends a separate 5 tADA output for wallet collateral. The three Pledge demo tokens have no dollar value. Each uses six decimals, so a wallet displaying raw units may show 50,000,000 for 50 tokens. Open the receipt to see when the pack arrives. You can also explore the three simulations without connecting.</p></details>
-<details><summary>Create and share a pledge</summary><p>Choose a template in Discover or create your own. Set the place, price, group size and local dates. Review the reserve and network fee, then sign to publish. Share the confirmed invite by link or through your device’s share menu. Guests can read the terms before connecting.</p></details>
+<details><summary>Create and share a pledge</summary><p>Choose a template in Discover or create your own. Set the place, price, group size and local dates. Review the reserve and network fee, then sign to publish. Use Share invite to copy the link, display a QR code, or download the QR for a slide or flyer. Guests can read the terms before connecting.</p></details>
 <details><summary>Host a single-date Meetup</summary><p>Choose 1–30 seats, one currency, and either a minimum attendance or a funding goal. Guests can keep pledging until registration closes, even after reaching the goal. Leave more than five minutes for registration and another five to confirm before the event. The host locks a refundable 3 tADA reserve.</p><p>Guests can reserve several seats at once or sponsor without attending. Up to ten sponsorships can contribute to a Meetup. Stablecoin contributions include 2 tADA per contribution, returned on payout or refund. Choose a currency labeled Demo to use Pledge faucet tokens. Issuer-token Meetups require the issuer’s own Preprod asset.</p></details>
 <details><summary>Offer two dates</summary><p>Choose 2–12 seats per session and lock a 3 tADA reserve for each. Guests pledge tADA for one time or either time. A flexible deposit can be spent once. Guests booking several seats can keep them together or allow the seats to split. Each full, eligible group can settle independently.</p></details>
 <details><summary>Confirm, cancel or recover</summary><p>After registration closes, the Meetup host can confirm a reached goal until the published deadline. The host receives 99% and the reserve. Pledge receives 1% in the event currency. Network fees and the minimum ADA for a separate token fee output appear in the review. The host handles the venue booking.</p><p>Before payout the host can cancel and return everyone’s contributions in one transaction. Anyone can submit returns after a missed goal or confirmation deadline. With two dates, owners reclaim unused funds after expiry from My pledges. Recovery carries a network fee.</p></details>
