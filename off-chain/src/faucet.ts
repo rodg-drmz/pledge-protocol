@@ -6,6 +6,9 @@ import {demoAssetNames,demoPolicyId} from "./meetup-currency.js";
 import {UserError, walletAddress} from "./preprod.js";
 
 const day=86400000, lifetime=240000, dailyLimit=20, ada=1_000_000n, drop=50n*ada;
+// Keep collateral and the full 10 tADA seat plus fees in distinct ADA-only outputs.
+const tokenAda=2n*ada, collateralAda=5n*ada, spendingAda=14n*ada;
+const minimumStock=tokenAda+collateralAda+spendingAda+2n*ada;
 type Receipt={owner:string;hash:string;created:number;confirmed:boolean;accepted:boolean;inputs:UTxO["input"][]};
 function requireClaim(ok:unknown,message:string):asserts ok {if(!ok)throw new UserError(message);}
 
@@ -48,7 +51,7 @@ export class Faucet {
     const amounts=new Map<string,bigint>();
     for(const row of rows)for(const asset of row.output.amount)
       amounts.set(asset.unit,(amounts.get(asset.unit)??0n)+BigInt(asset.quantity));
-    const tADA=(amounts.get("lovelace")??0n)>=17n*ada;
+    const tADA=(amounts.get("lovelace")??0n)>=minimumStock;
     const canMint=!!this.nativePolicy(address);
     const sufficientTokens=Object.values(demoAssetNames).every(name=>(amounts.get(this.packPolicy+name)??0n)>=drop);
     return {available:{pack:tADA && (canMint || sufficientTokens)},canMint,balances:{tADA:String(amounts.get("lovelace")??0n)}};
@@ -106,7 +109,7 @@ export class Faucet {
       requireClaim(core.Address.fromBech32(from).toBytes().slice(2,58)!==owner,"Use your own receiving wallet.");
       const utxos=await this.inventory(true);
       requireClaim(this.stock(utxos,from).available.pack,"The faucet is awaiting a refill. Check back shortly.");
-      const value:Record<string,bigint>={lovelace:3n*ada};
+      const value:Record<string,bigint>={lovelace:tokenAda};
       const assets:Record<string,bigint>={};
       for(const name of Object.values(demoAssetNames)){
         assets[name]=drop;
@@ -115,8 +118,8 @@ export class Faucet {
       const script=this.nativePolicy(from);
       const emission=script?[mint.native({script,assets})]:[];
       const builder=new TxBuilder({network:"preprod",provider:this.provider});
-      const built=await builder.build([...emission,output({address,value}),output({address,value:{lovelace:5n*ada}}),
-        output({address,value:{lovelace:7n*ada}}),validity({from:now-60000,until:now+lifetime})],
+      const built=await builder.build([...emission,output({address,value}),output({address,value:{lovelace:collateralAda}}),
+        output({address,value:{lovelace:spendingAda}}),validity({from:now-60000,until:now+lifetime})],
         {payer:{getUtxos:async()=>utxos,getChangeAddress:async()=>from}});
       const signed=await this.wallet.signTx(built.tx,false,true);
       const transaction=core.Transaction.fromCbor(signed as never);

@@ -81,7 +81,7 @@ A host chooses one currency when opening a single-date Meetup. Test ADA uses the
 
 ## Additional Meetup currencies and the test faucet
 
-The shared `meetup_token` validator binds a specific policy ID and asset name when deriving each escrow address. Each Pledge demo Meetup accepts exactly one of the three assets, named `Pledge tUSDM`, `Pledge tUSDCx`, and `Pledge tiUSD`, under the dispenser’s native signature policy `74155fa49945e1d645c0165f251f78810b801ebaea1e8f63068386e4`. The demo tokens have six decimals and no redemption value. The dispenser mints 50 of each in the claim transaction and pays 15 tADA in three outputs. It requires at least 17 tADA in inventory. An independently keyed dispenser can distribute pre-funded demo tokens under this same policy.
+The shared `meetup_token` validator binds a specific policy ID and asset name when deriving each escrow address. Each Pledge demo Meetup accepts exactly one of the three assets, named `Pledge tUSDM`, `Pledge tUSDCx`, and `Pledge tiUSD`, under the dispenser’s native signature policy `74155fa49945e1d645c0165f251f78810b801ebaea1e8f63068386e4`. The demo tokens have six decimals and no redemption value. The dispenser mints 50 of each in the claim transaction and pays 21 tADA in three outputs. It requires at least 23 tADA in inventory. An independently keyed dispenser can distribute pre-funded demo tokens under this same policy.
 
 Issuer tUSDM and USDCx retain their distinct escrows and asset identities. Prior Meetup terms continue to select their original contract for settlement and recovery. Display names alone never authorize a payment.
 
