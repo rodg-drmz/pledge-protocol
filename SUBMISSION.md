@@ -29,7 +29,7 @@
 - [x] Record the [two-date DRMZ Meetup launch](https://preprod.cardanoscan.io/transaction/de6a076cd7ff8ce9826875cfb6e413e9c184f4110217ade1d5c1a5cb58b4cf27) on Preprod.
 - [ ] Record an independent guest pledge and payout on the current flexible-date contract.
 - [x] Record the [single-date Meetup launch on Preprod](https://preprod.cardanoscan.io/transaction/4ee4feb496e999d6a8de43404fc349f11589bd536b8ce305d57ec67e127ff9ac) and its event marker policy ID in the README.
-- [ ] Record a wallet-signed single-date cancellation returning an independent guest’s contribution on Preprod and link the receipt in the README.
+- [x] Record the [Demo tUSDM host payout](https://preprod.cardanoscan.io/transaction/afebbd665f5f83f1720d6a4f4d7487118d476ebafa3e429cace7d156468ae870) and [host cancellation returning an independent guest’s contribution](https://preprod.cardanoscan.io/transaction/3c025232bc5a2f51578c94bfe3a69cb14762aa2e06f0f39612b73b30852a0817) on Preprod. Both receipts are linked in the README.
 - [x] Document team, project overview and generated components. Update attribution as new dependencies are added.
 
 ## Code freeze · Sunday 13 before 10:00 AM

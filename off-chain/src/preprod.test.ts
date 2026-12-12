@@ -6,10 +6,10 @@ import {join} from "node:path";
 import {afterEach,describe,it,expect,vi} from "vitest";
 import {core,DEFAULT_PROTOCOL_PARAMETERS,DEFAULT_V1_COST_MODEL_LIST,DEFAULT_V2_COST_MODEL_LIST,
   DEFAULT_V3_COST_MODEL_LIST,resolveNativeScriptHash,deserializeAddress,mConStr0,mConStr1,MeshWallet,serializeData,TxBuilder,type UTxO} from "@meshsdk/core";
-import {Demeter} from "./demeter.js";
+import {Demeter,LedgerRejection} from "./demeter.js";
 import {hasBundledBlueprint} from "./contract.js";
 import {maxCapacity,minCapacity} from "./match.js";
-import {Pilot,scriptFor,walletAddress} from "./preprod.js";
+import {Pilot,StaleMeetupReview,scriptFor,walletAddress} from "./preprod.js";
 
 function testLedger(dir:string){
   const snapshot=process.env.PLEDGE_TEST_LEDGER_PARAMETERS;
@@ -120,6 +120,15 @@ describe("Preprod interface",()=>{
       await expect(faucet.claim("61"+"ab".repeat(28))).rejects.toThrow(/Preprod wallet/);
       expect((await defaultFaucet.status()).available.pack).toBe(false);
       const submit=vi.spyOn(provider,"submitTx");
+      submit.mockRejectedValueOnce(new LedgerRejection(3122));
+      await expect(faucet.claim(hex)).rejects.toThrow(/claim is still available/);
+      expect(await faucet.receipt(hex)).toBeNull();
+      submit.mockRejectedValueOnce(new Error("network timeout"));
+      const pending=await faucet.claim(hex);
+      expect(await faucet.claim(hex)).toMatchObject({hash:pending.hash,repeat:true,accepted:false});
+      vi.setSystemTime(Date.now()+310000);
+      expect(await faucet.receipt(hex)).toBeNull();
+      submit.mockClear();
       const result=await faucet.claim(hex);
       const minted=core.Transaction.fromCbor(submit.mock.calls[0][0] as never).body().mint()!;
       expect([...minted.keys()].map(String).sort()).toEqual(Object.values(demoAssetNames).map(name=>policy+name).sort());
@@ -143,10 +152,19 @@ describe("Preprod interface",()=>{
       const utxos=returns.map(row=>core.toTxUnspentOutput(row).toCbor());
       const request={action:"meetupJoin",parent,quantity:1,address:hex,utxos};
       await app.prepare(request as never);
-      const draft=await app.prepare({...request,collateralUtxos:[utxos[1]]} as never);
+      const reserved={...request,collateralUtxos:[utxos[1]]};
+      const firstReview=await app.prepare(reserved as never);
+      const firstSignature=await wallet.signTxWitnesses(firstReview.tx);
+      // A second guest signs against the same event before the first guest submits.
+      const otherGuest=await payer(591);
+      await otherGuest("meetupJoin",{parent,quantity:1});
+      const submissions=submit.mock.calls.length;
+      await expect(app.submit({ticket:firstReview.ticket,witnesses:firstSignature} as never)).rejects.toBeInstanceOf(StaleMeetupReview);
+      expect(submit.mock.calls.length).toBe(submissions);
+      const draft=await app.prepare(reserved as never);
       await app.submit({ticket:draft.ticket,witnesses:await wallet.signTxWitnesses(draft.tx)} as never);
       const meetup=(await app.status()).meetups.find(m=>m.hash===parent);
-      expect(meetup).toMatchObject({seats:1,gross:10000000});
+      expect(meetup).toMatchObject({seats:2,gross:20000000});
       expect(rows).toContainEqual(returns[1]);
     }finally{rmSync(dir,{recursive:true,force:true})}
   });
@@ -486,5 +504,5 @@ describe("Preprod interface",()=>{
         expect(rows.some(r=>r.input.txHash===hash && r.output.address===owner && r.output.amount[0].quantity===quantity)).toBe(true);
       }
     }finally{rmSync(dir,{recursive:true,force:true});}
-  },60000);
+  },120000);
 });

@@ -98,13 +98,12 @@ export class Faucet {
     try {
       const previous=await this.receipt(hex);
       if(previous)return {...previous,repeat:true};
-      const recent=this.receipts().filter(r=>now-r.created<day);
-      requireClaim(recent.length<dailyLimit,"The daily faucet allowance has been reached. Try tomorrow.");
-      const last=recent.at(-1);
+      const last=this.receipts().filter(r=>now-r.created<day).at(-1);
       if(last && !last.confirmed) {
         const pending=await this.reconcile(last);
         requireClaim(!pending || pending.confirmed,"The previous claim is confirming. Try again shortly.");
       }
+      requireClaim(this.receipts().filter(r=>now-r.created<day).length<dailyLimit,"The daily faucet allowance has been reached. Try tomorrow.");
       const from=await this.address();
       requireClaim(core.Address.fromBech32(from).toBytes().slice(2,58)!==owner,"Use your own receiving wallet.");
       const utxos=await this.inventory(true);

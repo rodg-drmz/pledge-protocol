@@ -11,6 +11,7 @@ import {chainTime,launchSettings,ProtocolSettings,settingsRefFor,type SettingsDe
 
 import {buildMeetup,isMeetupAction,meetupView,UserError,type MeetupAction,type MeetupTerms,type MeetupEvent} from "./meetup.js";
 export {UserError};
+export class StaleMeetupReview extends UserError {}
 
 const slots:Session[]=["early","late"];
 const reserve=3000000n;
@@ -450,11 +451,11 @@ export class Pilot {
           &&(e.observed||Date.now()-e.created<360000))),"Already submitted. Check the receipt.");
       if(isMeetupAction(event.action) && event.consumed?.[0]){
         const tip=event.consumed[0];
-        check(!records.some(e=>e.parent===event.parent && recentlyPending(e) && e.consumed?.includes(tip)),
-          "Another Meetup transaction is confirming. Refresh the invite and review again.");
+        if(records.some(e=>e.parent===event.parent && recentlyPending(e) && e.consumed?.includes(tip)))
+          throw new StaleMeetupReview("Another pledge is confirming. Refresh availability and review again.");
         const input=built.inputs.find(i=>id(i)===tip);
-        check(input && (await this.provider.byRef([{txHash:input.txHash,outputIndex:input.outputIndex}])).length===1,
-          "The Meetup changed while your wallet was open. Refresh and review again.");
+        if(!input || !(await this.provider.byRef([{txHash:input.txHash,outputIndex:input.outputIndex}])).length)
+          throw new StaleMeetupReview("The Meetup changed while your wallet was open. Review the updated terms and sign again.");
       }
       if(event.action==="join"){
         const {events,records:latest,live,now}=await this.ledger();

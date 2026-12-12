@@ -2,8 +2,20 @@ import {describe, expect, it} from "vitest"
 import {matchSessions} from "../src/match.ts"
 import {sailingCounts} from "./examples.js"
 import {sessionPayout} from "../src/plans.ts"
-import {recoveryPanel,sessionProgress} from "./preprod-app.js"
+import {livePlan,recoveryPanel,sessionProgress} from "./preprod-app.js"
 import {readPledgeItem} from "./wallet.js"
+
+describe("Public tester invite",()=>{
+  it("features the funded Meetup only while a guest can reserve a seat",()=>{
+    const terms={kind:"meetup",capacity:30,closes:Date.now()+60000}
+    const tester={hash:"c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2",terms,phase:"open",seats:0}
+    const other={...tester,hash:"other"}
+    expect(livePlan([other,tester])).toBe(tester)
+    expect(livePlan([other,{...tester,seats:30}])).toBe(other)
+    expect(livePlan([{...tester,phase:"cancelled"}])).toBeUndefined()
+    expect(livePlan([{...tester,terms:{...terms,closes:0}}])).toBeUndefined()
+  })
+})
 
 describe("Pledge browser storage migration",()=>{
   it.each(["saved","preprod:saved","pending-tx"])("preserves %s across the rename",suffix=>{

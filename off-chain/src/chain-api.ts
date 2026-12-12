@@ -6,7 +6,7 @@ import type {IncomingMessage, ServerResponse} from "node:http";
 import {core,TxBuildError} from "@meshsdk/core";
 import {hasBundledBlueprint} from "./contract.js";
 import {Demeter,DemeterReadError} from "./demeter.js";
-import {Pilot, pilotFeeBps, UserError} from "./preprod.js";
+import {Pilot, pilotFeeBps, StaleMeetupReview, UserError} from "./preprod.js";
 
 for(const path of ["../.env","../.env.local",".env.local"])config({path,override:false});
 const key=process.env.DEMETER_API_KEY?.trim();
@@ -101,6 +101,9 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
       action==="submit"?await pilot.submit(data):await pilot.prepare(data);
     res.end(JSON.stringify(result));
   }catch(e){
+    if(e instanceof StaleMeetupReview){
+      res.writeHead(409).end(JSON.stringify({error:e.message,reviewChanged:true}));return;
+    }
     // No raw transport, wallet or SDK errors in browser responses.
     if((["refund","settle","collectFees"].includes(action) || isMeetupAction(action)) && TxBuildError.is(e,"INSUFFICIENT_COLLATERAL")){
       const amount=e.details.required;

@@ -70,6 +70,7 @@ async function call(data) {
   if (!response.ok) {
     const error=Error(result.error || "Preprod server unavailable.")
     error.collateralAmount=result.collateralAmount
+    error.reviewChanged=response.status===409 && result.reviewChanged===true
     throw error
   }
   return result
@@ -88,9 +89,15 @@ const sessionName = {early:"Early", late:"Late"}
 const choiceLabel = {early:"Early only",late:"Late only",either:"Either time"}
 const choiceOf = choices => choices.length===2 ? "either" : choices[0]
 
-function livePlan() {
-  const open=activities().filter(p=>isMeetup(p)?p.phase==="open":p.feeBps===100 && !p.expired && p.terms.closes>Date.now() && p.slots.some(s=>s.joinable))
-  return open.find(p=>p.terms.title==="Sunset Sailing") || open[0]
+const testerMeetup="c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2"
+function hasOpenSeats(p) {
+  if(p.template || p.terms.closes<=Date.now()) return false
+  return isMeetup(p) ? p.phase==="open" && p.seats<p.terms.capacity :
+    p.feeBps===100 && !p.expired && p.slots.some(s=>s.joinable)
+}
+export function livePlan(plans=activities()) {
+  const open=plans.filter(hasOpenSeats)
+  return open.find(p=>p.hash===testerMeetup) || open.find(p=>p.terms.title==="Sunset Sailing") || open[0]
 }
 
 function coverPhoto(category) {
@@ -211,7 +218,8 @@ function render() {
     (browsing || (view==="saved"?saved.has(p.id):userOwns(p))) &&
     (filter==="All" || filter===p.terms.category) && (p.terms.title+" "+p.terms.place).toLowerCase().includes(q)
   )
-  list.sort((a,b)=>Number(!!a.template)-Number(!!b.template) || (sort==="price"?a.terms.price-b.terms.price:
+  list.sort((a,b)=>Number(!!a.template)-Number(!!b.template) ||
+    (browsing && sort==="soon" ? Number(hasOpenSeats(b))-Number(hasOpenSeats(a)) : 0) || (sort==="price"?a.terms.price-b.terms.price:
     sort==="full"?seatCount(b)-seatCount(a):(a.terms.early || 0)-(b.terms.early || 0)))
   const empty=q || filter!=="All"?'No matching pledges. <button data-action="reset">Clear filters</button>':
     view==="saved"?"Use the bookmark on a pledge to save it here.":connected?"Your hosted pledges and active deposits will appear here.":
@@ -456,7 +464,7 @@ function renderWallet() {
     }
     $("#wallets").append(row)
   })
-  if (!providers.some(p=>p.wallet)) $("#wallet-hint").textContent="Open Pledge in a browser with a Cardano wallet enabled, and select Preprod in the wallet."
+  if (!providers.some(p=>p.wallet)) $("#wallet-hint").textContent="On a phone, open this link in your Cardano wallet’s dApp browser. On a computer, enable your wallet extension. Select Preprod in the wallet."
   if (preferredWallet) {
     const forget=document.createElement("button")
     forget.className="quiet"
@@ -655,7 +663,7 @@ async function prepare(data) {
   const selectedCurrency=meetupCurrency(data.meetupTerms??plan?.terms)
   if(isStableCurrency(selectedCurrency) && draft.settlementAsset!==tokenUnits[selectedCurrency])
     throw Error("This coordinator could not verify the selected Preprod asset. Refresh before reviewing again.")
-  review=draft
+  review={...draft,parent:data.parent}
   const isJoin=data.action==="join" && plan
   const meetupTitles={meetupCreate:"Review Meetup launch",meetupJoin:data.quantity===0?"Review sponsorship":"Review seat pledge",meetupCancel:"Cancel Meetup and refund everyone?",meetupReturn:"Review refunds to everyone",meetupConfirm:"Confirm Meetup and pay the host?"}
   $("#review-title").textContent=meetupTitles[data.action]??(isJoin?"Review your deposit":data.action==="create"?"Review reserves for "+data.terms.title:data.action==="settle"?"Review the host payout":data.action==="refund"?"Review your recovery":"Review on Preprod")
@@ -686,6 +694,15 @@ async function sign() {
     await call({action:"submit",ticket:draft.ticket,witnesses})
     message("Submitted · Awaiting ledger observation · "+short(waiting))
   } catch (error) {
+    if(error.reviewChanged){
+      waiting=null
+      try { sessionStorage.removeItem("pledge:pending-tx") } catch {}
+      await refresh()
+      const plan=activities().find(p=>p.hash===draft.parent)
+      if(plan) viewPlan(plan)
+      message(error.message+" Your wallet was not charged.")
+      return
+    }
     message((error?.message || "Submission unverified.")+" Check the receipt before trying again.")
   }
   await refresh()
