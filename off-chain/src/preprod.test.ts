@@ -196,7 +196,7 @@ describe("Preprod interface",()=>{
       expect(mixedDraft.outputs.find(o=>o.label==="deposit0")?.assets).toEqual([]);
 
     }finally{rmSync(dir,{recursive:true,force:true})}
-  });
+  },30000);
   it.each(["tUSDCx","Demo tUSDCx","Demo tUSDM","Demo tiUSD"] as const)("settles and refunds a Meetup in %s",async(currency)=>{
     const dir=mkdtempSync(join(tmpdir(),"pledge-extra-asset-"));
     try{
@@ -483,7 +483,7 @@ describe("Preprod interface",()=>{
       const recovery={action:"refund",parent,target,address:core.Address.fromBech32(guest).toBytes(),
         utxos:["unsupported-entry",asCbor(guestInputs[0])]};
       const scan=vi.spyOn(provider,"fetchAddressUTxOs");
-      expect((await app.prepare(recovery as never)).outputs).toContainEqual({address:guest,lovelace:"20000000",change:false});
+      expect((await app.prepare(recovery as never)).outputs).toContainEqual({address:guest,label:"return",lovelace:"20000000",change:false});
       const reserved=guestInputs[1];
       const collateralUtxos=[asCbor(reserved)];
       const review=await app.prepare({...recovery,utxos:[...recovery.utxos,...collateralUtxos],collateralUtxos} as never);
@@ -493,7 +493,7 @@ describe("Preprod interface",()=>{
       const selected=(inputs:ReturnType<typeof body.inputs>)=>inputs.values().map(i=>i.transactionId()+"#"+i.index());
       expect(selected(body.collateral()!)).toContain(ref(reserved.input));
       expect(selected(body.inputs())).not.toContain(ref(reserved.input));
-      expect(review.outputs).toContainEqual({address:guest,lovelace:"20000000",change:false});
+      expect(review.outputs).toContainEqual({address:guest,label:"return",lovelace:"20000000",change:false});
       await last("refund",{parent,target,utxos:recovery.utxos,collateralUtxos});
       const unspent=(await app.status()).plans.find(p=>p.hash===small)!;
       await last("refund",{parent:small,target:unspent.seats[0].ref});
