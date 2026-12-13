@@ -26,6 +26,11 @@ build: _install
 test: _install
     @npm run --silent test
 
+# The offline suite runs before the ephemeral node starts.
+test-integration: _install
+    @npm run --silent bundle-blueprint
+    @npm exec -- vitest run .integration.test
+
 # Status: the loaded blueprint, env readiness and the current Settings value.
 dev: _install
     npm run start

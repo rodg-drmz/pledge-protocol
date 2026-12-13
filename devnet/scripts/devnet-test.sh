@@ -184,12 +184,16 @@ probe();
 # standalone smoke test.
 INDEXER_URL="$API_URL" node integration.test.mjs
 
-# Run any off-chain or fullstack component's suite against this devnet too. Its
-# integration tests pick up INDEXER_URL and self-skip when no devnet is set.
+# Run the live suites after the node starts. Components without a dedicated
+# integration recipe use their standard test entry point.
 for component in off-chain protocol; do
   if [ -f "../$component/Justfile" ]; then
     echo "Running $component integration tests against the devnet ..."
+    recipe=test
+    if just -f "../$component/Justfile" --show test-integration >/dev/null 2>&1; then
+      recipe=test-integration
+    fi
     INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
-      just -f "../$component/Justfile" test
+      just -f "../$component/Justfile" "$recipe"
   fi
 done
