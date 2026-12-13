@@ -1,16 +1,19 @@
-import {meetupCurrency,returnAda,tokenUnits,isStableCurrency,type Currency} from "./meetup-currency.js";
+import {formatToken,meetupCurrency,returnAda,tokenUnits,isStableCurrency,type Currency} from "./meetup-currency.js";
 import {meetupScheduleIssue} from "./meetup-schedule.js";
 import {
   applyParamsToScript, builtinByteString, collateral, deserializeAddress, deserializeDatum, getUtxoMinLovelace,
   guard, mConStr, mConStr0, mConStr1, mConStr2, mPubKeyAddress, mint, output, outputReference,
   pubKeyAddress, referenceInput, resolveScriptHash, serializeAddressObj, spend, stringToHex,
-  TxBuilder, validity, type NetworkInput, type TxWallet, type UTxO,
+  TxBuilder, TxBuildError, validity, type NetworkInput, type TxWallet, type UTxO,
 } from "@meshsdk/core";
 import {bundledBlueprint, findValidator, LANGUAGE_VERSION, type GiftCardProvider} from "./contract.js";
 import {categories} from "./plans.js";
 import {ProtocolSettings, settingsRefFor, type SettingsDeployment} from "./settings.js";
 
 export class UserError extends Error {}
+export class ContributionFundingError extends UserError {
+  constructor(message:string,readonly currency:Currency){super(message);}
+}
 function requireThat(ok: unknown, message: string): asserts ok { if (!ok) throw new UserError(message); }
 export const meetupActions = ["meetupCreate","meetupJoin","meetupCancel","meetupConfirm","meetupReturn"] as const;
 export type MeetupAction = typeof meetupActions[number];
@@ -153,12 +156,21 @@ export async function buildMeetup(c:BuildInput) {
     if (token) {
       const tokens=c.eligible.flatMap(u=>u.output.amount).filter(a=>a.unit===token)
         .reduce((total,a)=>total+BigInt(a.quantity),0n);
-      requireThat(tokens>=BigInt(entry.amount),`This pledge requires ${entry.amount/1e6} Preprod ${currency} from the supported token policy.`);
+      if(tokens<BigInt(entry.amount)){
+        throw new ContributionFundingError(`Your pledge is ${entry.amount/1e6} ${currency}. Your wallet has ${formatToken(String(tokens))}. You need ${formatToken(String(BigInt(entry.amount)-tokens))} more ${currency}.`,currency);
+      }
       const minimum=getUtxoMinLovelace({address,amount:[{unit:"lovelace",quantity:String(returnAda)},{unit:token,quantity:String(entry.amount)}]},(await provider.fetchProtocolParameters()).coinsPerUtxoSize);
       requireThat(returnAda>=minimum,"The token return amount is below the current ledger minimum. Joining is unavailable.");
     }
-    const built=await builder.build([...collateralInputs,spendState(mConStr0([entryData(entry)])),guard.pubKey({address}),
-      stateOutput(plan,[entry,...view.entries],escrow),validity({from:now,until:Math.min(until,t.closes-2000)})],opts);
+    let built;
+    try {
+      built=await builder.build([...collateralInputs,spendState(mConStr0([entryData(entry)])),guard.pubKey({address}),
+        stateOutput(plan,[entry,...view.entries],escrow),validity({from:now,until:Math.min(until,t.closes-2000)})],opts);
+    } catch(error) {
+      if(!TxBuildError.is(error,"INSUFFICIENT_FUNDS") || error.details.unit!=="lovelace")throw error;
+      const deposit=token?"2 refundable tADA":entry.amount/1e6+" tADA";
+      throw new ContributionFundingError(`Your pledge needs ${deposit}, plus tADA for network fees and wallet change. For these inputs, the builder estimates you need ${formatToken(String(error.details.missing))} more tADA. Keep a separate ADA input for collateral.`,"tADA");
+    }
     return {built,event,labels:["meetup"],summary:`Pledge ${entry.amount/1e6} ${currency} ${sponsorship?"as a sponsor without a seat":"for "+seats+" seat(s)"} at ${t.title}.${token?" Add 2 tADA for this contribution. It returns to you on payout or refund.":""} Refund address: ${address}. The host can cancel and return this contribution before payout.`};
   }
   const burn=mint.plutus({script:markerScript(plan.seed),assets:{[marker]:-1n},redeemer:{data:mConStr1([])}});

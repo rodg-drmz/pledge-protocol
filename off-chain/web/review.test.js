@@ -1,11 +1,24 @@
 import {describe,it,expect} from "vitest"
 import {transactionReview,renderTransactionReview} from "./review.js"
 import {meetupProgress} from "./meetups.js"
+import {contributionCost,faucetSupplies,walletFunds} from "./contribution-funds.js"
+import {tokenUnits} from "../src/meetup-currency.ts"
 
 const terms={title:"Pottery Workshop",price:12,closes:500,early:1000,late:2000}
 const draft={summary:"Original terms",fee:"202357",collateral:"0",outputs:[],hash:"a".repeat(64)}
 const stamp=t=>t===500?"Sunday":"Monday"
 describe("Guest transaction review",()=>{
+  it("reads wallet funds by policy and shows the shortfall for two additional seats",()=>{
+    const unit=tokenUnits["Demo tUSDM"]
+    // CIP-30 Value containing 12 tADA and 10 Pledge demo tUSDM.
+    const balances=walletFunds("821a00b71b00a1581c"+unit.slice(0,56)+"a14c"+unit.slice(56)+"1a00989680")
+    expect(contributionCost("Demo tUSDM",20,balances,10)).toMatchObject({affordableSeats:1,shortage:"Demo tUSDM"})
+    expect(contributionCost("Demo tUSDM",10,balances,10).shortage).toBeUndefined()
+    expect(contributionCost("tUSDM",10,balances,10)).toMatchObject({affordableSeats:0,shortage:"tUSDM"})
+    expect(faucetSupplies("tUSDM")).toBeFalsy()
+    expect(faucetSupplies("Demo tUSDM")).toBe(true)
+    expect(walletFunds("1a004c4b40").get("lovelace")).toBe(5000000n)
+  })
   it("shows one flexible deposit, a separate fee and verification details below the main facts",()=>{
     const view=transactionReview({action:"join",choices:["early","late"],quantity:1},{terms},draft,stamp)
     expect(view.total).toEqual(["You lock now","12 tADA"])

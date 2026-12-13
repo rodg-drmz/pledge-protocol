@@ -197,6 +197,39 @@ describe("Preprod interface",()=>{
 
     }finally{rmSync(dir,{recursive:true,force:true})}
   },30000);
+  it("funds an ADA Meetup from token change and lets the same guest add affordable stablecoin seats",async()=>{
+    const dir=mkdtempSync(join(tmpdir(),"pledge-meetup-funds-"));
+    try{
+      const {payer,rows,app}=testLedger(dir),host=await payer(620);
+      await host("setup");
+      const now=Date.now(),unit=tokenUnits["Demo tUSDM"];
+      const terms={kind:"meetup",category:"Learning",title:"DRMZ Meetup",place:"Hopnonymous",capacity:30,price:10,
+        threshold:"attendance",target:4,closes:now+900000,confirmBy:now+1800000,early:now+3600000};
+      const ada=await host("meetupCreate",{meetupTerms:terms});
+      const stable=await host("meetupCreate",{meetupTerms:{...terms,currency:"Demo tUSDM"}});
+      const guest=await payer(621,{[unit]:"50000000"});
+      const guestInputs=rows.filter(u=>u.input.txHash===String(621).padStart(64,"0"));
+      const [collateralInput,,,mixed]=guestInputs;
+      collateralInput.output.amount[0].quantity="5000000";
+      mixed.output.amount[0].quantity="30000000";
+      const cbor=(u:UTxO)=>core.toTxUnspentOutput(u).toCbor();
+      const paid=await guest("meetupJoin",{parent:ada,quantity:1,utxos:[cbor(mixed)],collateralUtxos:[cbor(collateralInput)]});
+      expect(rows).toContain(collateralInput);
+      expect(rows.find(u=>u.input.txHash===paid && u.output.address===mixed.output.address)?.output.amount)
+        .toContainEqual({unit,quantity:"50000000"});
+      await guest("meetupJoin",{parent:stable,quantity:4});
+      await expect(guest("meetupJoin",{parent:stable,quantity:2})).rejects.toThrow("Your wallet has 10. You need 10 more Demo tUSDM.");
+      await guest("meetupJoin",{parent:stable,quantity:1});
+      const event=(await app.status()).meetups.find(m=>m.hash===stable)!;
+      expect(event).toMatchObject({seats:5,gross:50000000});
+      expect(event.entries).toHaveLength(2);
+      expect(event.entries[0].address).toBe(event.entries[1].address);
+      const cancelled=await host("meetupCancel",{parent:stable});
+      const returned=rows.filter(u=>u.input.txHash===cancelled && u.output.address===mixed.output.address);
+      expect(returned).toHaveLength(2);
+      expect(returned.map(u=>u.output.amount.find(a=>a.unit===unit)?.quantity).sort()).toEqual(["10000000","40000000"]);
+    }finally{rmSync(dir,{recursive:true,force:true})}
+  },30000);
   it.each(["tUSDCx","Demo tUSDCx","Demo tUSDM","Demo tiUSD"] as const)("settles and refunds a Meetup in %s",async(currency)=>{
     const dir=mkdtempSync(join(tmpdir(),"pledge-extra-asset-"));
     try{
@@ -209,7 +242,7 @@ describe("Preprod interface",()=>{
       const other=await payer(104,{[currency==="tUSDCx"?tokenUnits["Demo tUSDCx"]:currency==="Demo tUSDCx"?tokenUnits.tUSDCx:tUsdmUnit]:"100000000"});
       const create=()=>host("meetupCreate",{meetupTerms:terms});
       const cancel=await create(),confirm=await create();
-      await expect(other("meetupJoin",{parent:cancel,quantity:2})).rejects.toThrow(/supported token policy/);
+      await expect(other("meetupJoin",{parent:cancel,quantity:2})).rejects.toThrow(`Your wallet has 0. You need 30 more ${currency}.`);
       for(const parent of [cancel,confirm])await guest("meetupJoin",{parent,quantity:2});
       const refund=await host("meetupCancel",{parent:cancel});
       const amounts=(hash:string)=>rows.filter(r=>r.input.txHash===hash).map(r=>r.output.amount);
@@ -233,7 +266,7 @@ describe("Preprod interface",()=>{
       const create=(actor=host)=>actor("meetupCreate",{meetupTerms:terms});
       const cancel=await create(),pay=await create(),missed=await create(),combined=await create(treasury);
       const wrong=await payer(702,{["aa".repeat(28)+tUsdmUnit.slice(56)]:"300000000"});
-      await expect(wrong("meetupJoin",{parent:cancel,quantity:1})).rejects.toThrow(/requires 15 Preprod tUSDM/);
+      await expect(wrong("meetupJoin",{parent:cancel,quantity:1})).rejects.toThrow(/Your wallet has 0. You need 15 more tUSDM/);
       const guest=await payer(703,{[tUsdmUnit]:"900000000"});
       for(const parent of [cancel,pay]) await guest("meetupJoin",{parent,quantity:1});
       await guest("meetupJoin",{parent:missed,quantity:2});

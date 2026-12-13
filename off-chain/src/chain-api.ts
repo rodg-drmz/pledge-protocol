@@ -1,7 +1,7 @@
 import {formatToken,tokenUnits} from "./meetup-currency.js";
 import {Faucet} from "./faucet.js";
 import {join} from "node:path";
-import {isMeetupAction} from "./meetup.js";
+import {ContributionFundingError,isMeetupAction} from "./meetup.js";
 import {config} from "dotenv";
 import type {IncomingMessage, ServerResponse} from "node:http";
 import {core,TxBuildError} from "@meshsdk/core";
@@ -105,21 +105,25 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
     if(e instanceof StaleMeetupReview){
       res.writeHead(409).end(JSON.stringify({error:e.message,reviewChanged:true}));return;
     }
+    if(e instanceof ContributionFundingError){
+      res.writeHead(400).end(JSON.stringify({error:e.message,fundingCurrency:e.currency}));return;
+    }
     // No raw transport, wallet or SDK errors in browser responses.
     if((["refund","settle","collectFees"].includes(action) || isMeetupAction(action)) && TxBuildError.is(e,"INSUFFICIENT_COLLATERAL")){
       const amount=e.details.required;
       res.writeHead(400).end(JSON.stringify({
         error:"Your wallet needs a separate ADA-only input for collateral. Check the wallet’s collateral setting and try again.",
+        fundingCurrency:"tADA",
         collateralAmount:new core.Value(amount).toCbor(),
       }));return;
     }
     if(action!=="refund" && TxBuildError.is(e,"INSUFFICIENT_FUNDS")){
-      const {unit,available,required,missing}=e.details;
+      const {unit,missing}=e.details;
       const currency=unit==="lovelace"?"tADA":Object.entries(tokenUnits).find(([,id])=>id===unit)?.[0];
       const error=currency?
-        `This transaction needs ${formatToken(String(required))} ${currency}. Your wallet has ${formatToken(String(available))} ${currency} available for it. Add ${formatToken(String(missing))} ${currency} and try again.`:
+        `Add ${formatToken(String(missing))} more ${currency} to cover this transaction with the selected wallet inputs.`:
         "Your wallet needs more of the selected asset. Check the event currency and refresh.";
-      res.writeHead(400).end(JSON.stringify({error}));return;
+      res.writeHead(400).end(JSON.stringify({error,fundingCurrency:currency}));return;
     }
     const error=e instanceof UserError?e.message:
       faucetActions.includes(action)?"The faucet is temporarily unavailable. Refresh to check your claim.":

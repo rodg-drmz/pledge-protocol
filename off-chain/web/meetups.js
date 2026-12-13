@@ -37,12 +37,12 @@ export function meetupDetails(p,connected,{esc,stamp,inviteControls,contract}) {
     ${open && ["tUSDM","tUSDCx"].includes(t.currency)?'<p>This Meetup requires issuer '+t.currency+'. The faucet supplies demo tokens.</p>':""}
     ${meetupCurrency(t)!=="tADA" && !closed?'<p>Each contribution includes 2 refundable tADA.</p>':""}
     ${entries.length?`<p class="my-deposit"><b>Your pledge · ${entries.reduce((s,e)=>s+e.amount,0)/1e6} ${meetupCurrency(t)}</b><span>${entries.reduce((s,e)=>s+e.seats,0)} seats · ${closed?phases[p.phase]:"Held for this Meetup"}</span></p>`:""}
-    ${open && remaining>0?`<form class="meetup-contribution" data-contribution="seats"><label>Seats for your party
+    ${open && remaining>0?`<form class="meetup-contribution" data-contribution="seats"><label>${entries.length?"Additional seats":"Seats for your party"}
       <select name="quantity">${Array.from({length:remaining},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("")}</select></label>
-      <button class="primary" type="submit">Review seat pledge</button></form>`:""}
+      <button class="primary" type="submit">Review seat pledge</button><div class="contribution-funds"><small data-funds aria-live="polite"></small><button hidden class="quiet" type="button" data-action="affordable-seats"></button><button hidden class="text-link" type="button" data-action="faucet">Get test funds</button></div></form>`:""}
     ${canSponsor?`<details class="meetup-sponsor"><summary>Support without attending</summary><form class="meetup-contribution" data-contribution="sponsor">
       <label>Support in ${meetupCurrency(t)}<input name="support" type="number" min="5" max="10000" step="1" value="10" required></label>
-      <button type="submit" class="secondary">Review sponsorship</button></form><p>Sponsorship helps fund the Meetup and reserves no seats.</p></details>`:""}
+      <button type="submit" class="secondary">Review sponsorship</button><div class="contribution-funds"><small data-funds aria-live="polite"></small><button hidden class="text-link" type="button" data-action="faucet">Get test funds</button></div></form><p>Sponsorship helps fund the Meetup and reserves no seats.</p></details>`:""}
     <p>${status}</p>
     ${host&&p.phase==="confirmable"?'<button class="primary" data-action="meetupConfirm">Review host payout</button>':""}
     ${host&&p.stateRef?'<button class="secondary" data-action="meetupCancel">Cancel Meetup &amp; refund everyone</button>':""}

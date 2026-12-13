@@ -1,4 +1,5 @@
 import {transactionReview,renderTransactionReview} from "./review.js"
+import {contributionCost,faucetSupplies,walletFunds} from "./contribution-funds.js"
 import {meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency.ts"
 import {meetupTemplate,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
 import {defaultCapacity, minCapacity, maxCapacity} from "../src/match.ts"
@@ -25,8 +26,7 @@ const presets = [
   ["Learning", "Creative Coding", "East Village", 8]
 ].map(([category,title,place,price]) => ({id:"template-"+category, template:true, terms:{category,title,place,price}}))
 
-const twoDateTemplate={id:"template-drmz-dates",template:true,label:"DRMZ Meetup · Two dates",terms:{category:"Learning",title:"DRMZ Meetup",place:"North Park",price:10,capacity:4}}
-const templates=[twoDateTemplate,meetupTemplate,...presets]
+const templates=[meetupTemplate,...presets]
 
 let faucet, connected, review, ledger, ready=false, signing=false, connecting=false, refreshing
 const walletChoiceKey="pledge:preprod:wallet"
@@ -75,6 +75,7 @@ async function call(data) {
   const result=await response.json()
   if (!response.ok) {
     const error=Error(result.error || "Preprod server unavailable.")
+    error.fundingCurrency=result.fundingCurrency
     error.collateralAmount=result.collateralAmount
     error.reviewChanged=response.status===409 && result.reviewChanged===true
     throw error
@@ -297,11 +298,15 @@ function viewPlan(p) {
   const cover='<div class="banner">'+coverPhoto(t.category)+'</div>'
   const where=`<p class="location">${icon("pin")}${esc(t.place)} · ${t.price} ${meetupCurrency(t)} per seat</p>`
   if (p.template) {
-    detail(p.label??t.title, where+`<p>${isMeetup(p)?"Host one Meetup for up to 30 guests. Set an attendance minimum or a funding goal and accept sponsorships.":"Pick two times and publish your own pledge on Preprod."}</p>
+    detail(p.label??t.title, where+`<p>${isMeetup(p)?"Choose your event name, venue and dates. Host a single Meetup with sponsorships or offer guests two session times.":"Pick two times and publish your own pledge on Preprod."}</p>
       <button class="primary" data-use="${p.id}">Create this pledge</button>`,cover)
     return
   }
-  if (isMeetup(p)) { detail(t.title,meetupDetails(p,connected,{esc,stamp,inviteControls,contract:ledger?.meetupEscrows?.[meetupCurrency(t)]??(t.currency==="tUSDM"?ledger?.usdmEscrow:ledger?.meetupEscrow)}),cover); return }
+  if (isMeetup(p)) {
+    detail(t.title,meetupDetails(p,connected,{esc,stamp,inviteControls,contract:ledger?.meetupEscrows?.[meetupCurrency(t)]??(t.currency==="tUSDM"?ledger?.usdmEscrow:ledger?.meetupEscrow)}),cover)
+    refreshContributionFunds()
+    return
+  }
   const owner=connected?.addr.slice(2,58)
   const mine=p.seats.filter(s=>s.owner===owner)
   const previous=(p.pastSeats??[]).filter(s=>s.owner===owner)
@@ -330,6 +335,7 @@ function viewPlan(p) {
       <div class="time-options">${choices.map(choice=>`<label><input type="radio" name="availability" value="${choice}"><span>${choiceLabel[choice]}${choice==="either"?"":`<small>${stamp(t[choice])}</small>`}</span></label>`).join("")}</div>
       </fieldset>
       <p class="choice-summary" aria-live="polite">Choose your availability to review one ${t.price} tADA deposit.</p>
+      <div class="contribution-funds"><small data-flexible-funds aria-live="polite"></small><button type="button" class="text-link" data-action="faucet" hidden>Get test funds</button></div>
       <button class="primary" data-action="join" disabled>${connected?"Review "+t.price+" tADA deposit":"Connect wallet to join"}</button>`:""}
     ${progressRows(p,true)}
     <p class="close-time">${p.expired?"Each owner can now sign to recover an unspent deposit.":"A full session can pay the host before the deadline. This flexible-date pledge has no early cancellation. Once booking closes, guests can recover unused deposits and the host can recover unused reserves."} The host handles the venue reservation separately.</p>
@@ -338,8 +344,45 @@ function viewPlan(p) {
     <details><summary>On-chain references</summary><a class="text-link" href="https://preprod.cardanoscan.io/transaction/${p.hash}" target="_blank" rel="noopener noreferrer">View the pledge on Cardanoscan ↗</a><p>Host wallet · ${esc(p.venue)}</p>${p.slots.map(s=>`<p>${sessionName[s.slot]} · ${s.ref}</p>`).join("")}
       ${p.seats.map(s=>`<p>${seatLabel(s.quantity??1)} · ${choiceLabel[choiceOf(s.choices)]} · ${s.ref}</p>`).join("")}</details>
     ${!retired && !p.expired && allowed.length?inviteControls(p):""}</section>`, cover)
+  refreshContributionFunds()
 }
 
+const detailBalances=new WeakMap()
+function displayContributionFunds(form) {
+  const plan=form.closest(".plan"), p=activities().find(p=>p.hash===plan.dataset.parent)
+  if(!p)return
+  const amount=form.elements.quantity?Number(form.elements.quantity.value)*p.terms.price:Number(form.elements.support.value)
+  const valid=Number.isSafeInteger(amount) && amount>0
+  const currency=meetupCurrency(p.terms)
+  const cost=valid?contributionCost(currency,amount,detailBalances.get(plan),form.elements.quantity?p.terms.price:undefined):{text:""}
+  form.querySelector("[data-funds]").textContent=cost.text
+  form.querySelector('[type="submit"]').disabled=!valid || !!cost.shortage
+  form.querySelector('[data-action="faucet"]').hidden=!faucetSupplies(cost.shortage)
+  const fewer=form.querySelector('[data-action="affordable-seats"]')
+  if(fewer){
+    fewer.hidden=!(cost.shortage===currency && cost.affordableSeats>0)
+    if(!fewer.hidden){
+      fewer.value=String(cost.affordableSeats)
+      fewer.textContent="Use "+seatLabel(cost.affordableSeats)
+    }
+  }
+}
+async function refreshContributionFunds() {
+  const plan=$("#detail[open] .plan")
+  if(!plan)return
+  const forms=plan.querySelectorAll("[data-contribution]")
+  forms.forEach(displayContributionFunds)
+  const account=connected
+  const flexible=plan.querySelector("[data-flexible-funds]")
+  if((!forms.length && !flexible) || !account?.session.getBalance)return
+  try {
+    const balances=walletFunds(await account.session.getBalance())
+    if(!plan.isConnected || account!==connected)return
+    detailBalances.set(plan,balances)
+    forms.forEach(displayContributionFunds)
+    if(flexible)updateChoice(plan)
+  }catch{ /* Wallet integrations without balance access can still request a ledger review. */ }
+}
 function updateChoice(plan) {
   const button=plan.querySelector('[data-action="join"]')
   const p=activities().find(p=>p.hash===plan.dataset.parent)
@@ -358,6 +401,13 @@ function updateChoice(plan) {
     if (radio.checked) choice=radio.value
   }
   button.disabled=!choice
+  const funds=detailBalances.get(plan)
+  if(funds){
+    const cost=contributionCost("tADA",total,funds)
+    plan.querySelector("[data-flexible-funds]").textContent=cost.text
+    plan.querySelector('.contribution-funds [data-action="faucet"]').hidden=!cost.shortage
+    if(cost.shortage)button.disabled=true
+  }
   button.textContent=connected?`Review ${total} tADA deposit`:"Connect wallet to join"
   const when=choice==="either"?"either time":choice?"the "+choice+" session":"your selected time"
   const seats=seatLabel(quantity)
@@ -518,6 +568,7 @@ function redrawPlan() {
     if(newQuantity && quantity && [...newQuantity.options].some(o=>o.value===quantity))newQuantity.value=quantity
     const newSupport=$("#detail [name=support]")
     if(newSupport && support)newSupport.value=support
+    $("#detail").querySelectorAll("[data-contribution]").forEach(displayContributionFunds)
     return
   }
   const updated=$("#detail .plan")
@@ -627,7 +678,7 @@ function create(p) {
   const now=Date.now()
   const closes=now+(replacement?15*60000:24*3600000)
   const keepTimes=replacement && p.terms.early>closes && p.terms.late>p.terms.early
-  for (const [key,time] of [["closes",closes],["confirmBy",closes+6*3600000],["early",keepTimes?p.terms.early:now+48*3600000],["late",keepTimes?p.terms.late:now+(p?.id===twoDateTemplate.id?72:51)*3600000]]) {
+  for (const [key,time] of [["closes",closes],["confirmBy",closes+6*3600000],["early",keepTimes?p.terms.early:now+48*3600000],["late",keepTimes?p.terms.late:now+51*3600000]]) {
     const date=new Date(Math.ceil(time/60000)*60000)
     form.elements[key].value=new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
   }
@@ -649,6 +700,11 @@ async function prepare(data) {
   message("Checking wallet inputs on Preprod…")
   const utxos=await account.session.getUtxos()
   checkCurrentWallet(account)
+  if(["meetupJoin","join"].includes(data.action) && !utxos?.length){
+    const error=Error("Your wallet has no spendable Preprod inputs yet. Get test funds, then refresh your wallet.")
+    error.fundingCurrency="tADA"
+    throw error
+  }
   const request={...data,address:account.addr,utxos}
   let draft
   try { draft=await call(request) }
@@ -731,6 +787,11 @@ function focusView() {
 }
 function start() {
   faucet=setupFaucet({call,account:()=>connected,verify,walletDialog,show})
+  $("#faucet").addEventListener("close",refreshContributionFunds)
+  $("#detail").addEventListener("input",event=>{
+    const form=event.target.closest("[data-contribution]")
+    if(form) displayContributionFunds(form)
+  })
   const invitePath=location.pathname.match(/^\/pledge\/invite\/([a-f0-9]{64})$/i)
   if (invitePath) history.replaceState(null,"","/pledge/"+(location.hash || "#invite/"+invitePath[1].toLowerCase()))
   initExamples()
@@ -753,6 +814,7 @@ function start() {
   window.addEventListener("focus",()=>{
     syncWalletChoice()
     if ($("#wallet").open && !connecting) renderWallet()
+    if($("#detail").open && !signing)refreshContributionFunds()
   })
   $("#detail").addEventListener("change",event=>{
     if (["quantity","together","availability"].includes(event.target.name)) updateChoice(event.target.closest(".plan"))
@@ -772,8 +834,16 @@ function start() {
     if(!form) return
     event.preventDefault()
     const sponsor=form.dataset.contribution==="sponsor"
-    transaction(()=>prepare({action:"meetupJoin",parent:form.closest(".plan").dataset.parent,
-      quantity:sponsor?0:Number(form.elements.quantity.value),support:sponsor?Number(form.elements.support.value):undefined}))
+    transaction(async()=>{
+      try {
+        await prepare({action:"meetupJoin",parent:form.closest(".plan").dataset.parent,
+          quantity:sponsor?0:Number(form.elements.quantity.value),support:sponsor?Number(form.elements.support.value):undefined})
+      } catch(error) {
+        if(!error.fundingCurrency || !form.isConnected)throw error
+        form.querySelector("[data-funds]").textContent=error.message
+        form.querySelector('[data-action="faucet"]').hidden=!faucetSupplies(error.fundingCurrency)
+      }
+    })
   })
   document.addEventListener("click",async event=>{
     const b=event.target.closest("button")
@@ -793,6 +863,13 @@ function start() {
     if (open) return viewPlan(templatesAndPlans().find(p=>p.id===open))
     if (use) return create(templates.find(p=>p.id===use))
     if (action==="guide") return show("pledge-guide")
+    if (action==="affordable-seats"){
+      const form=b.closest("form")
+      form.elements.quantity.value=b.value
+      displayContributionFunds(form)
+      form.querySelector('[type="submit"]').focus()
+      return
+    }
     if (action==="faucet"){
       if($("#wallet").open)$("#wallet").close()
       return faucet.open()
@@ -858,7 +935,15 @@ function start() {
       if (action==="join" && !choices.length) return message("Choose your availability first.")
       const quantity=Number(plan?.querySelector("[name=quantity]")?.value??1)
       const together=plan?.querySelector("[name=together]")?.checked??true
-      return transaction(()=>prepare({action,choices,quantity,together,feeContract:b.dataset.feeContract,parent:plan?.dataset.parent,target:b.dataset.target,targets:b.dataset.targets?.split(","),slot:b.dataset.slot}))
+      return transaction(async()=>{
+        try{
+          await prepare({action,choices,quantity,together,feeContract:b.dataset.feeContract,parent:plan?.dataset.parent,target:b.dataset.target,targets:b.dataset.targets?.split(","),slot:b.dataset.slot})
+        }catch(error){
+          if(action!=="join" || !error.fundingCurrency || !plan?.isConnected)throw error
+          plan.querySelector("[data-flexible-funds]").textContent=error.message
+          plan.querySelector('.contribution-funds [data-action="faucet"]').hidden=!faucetSupplies(error.fundingCurrency)
+        }
+      })
     }
   })
   $("#create form").onsubmit=event=>{

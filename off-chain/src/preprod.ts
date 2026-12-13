@@ -9,7 +9,7 @@ import {defaultCapacity,minCapacity,maxCapacity,validCapacity,matchSessions,open
 import {createPlan} from "./plans.js";
 import {chainTime,launchSettings,ProtocolSettings,settingsRefFor,type SettingsDeployment} from "./settings.js";
 
-import {buildMeetup,isMeetupAction,meetupView,UserError,type MeetupAction,type MeetupTerms,type MeetupEvent} from "./meetup.js";
+import {ContributionFundingError,buildMeetup,isMeetupAction,meetupView,UserError,type MeetupAction,type MeetupTerms,type MeetupEvent} from "./meetup.js";
 export {UserError};
 export class StaleMeetupReview extends UserError {}
 
@@ -237,8 +237,10 @@ export class Pilot {
     const currency=isMeetupAction(req.action)?meetupCurrency(req.action==="meetupCreate"?req.meetupTerms:
       parentMeetup && "kind" in parentMeetup.terms?parentMeetup.terms:undefined):"tADA";
     const token=isStableCurrency(currency)?tokenUnits[currency]:undefined;
-    const eligible=await this.walletInputs(req.utxos,token,req.action==="join");
-    check(eligible.length,req.action==="join"?"No spendable Preprod funds found. Refresh your wallet or add test ADA.":token?`No eligible Preprod funds. Check your wallet for test ADA and ${currency}.`:"No ADA-only wallet inputs found on Preprod. Check the wallet network and funding.");
+    const guestContribution=req.action==="join" || req.action==="meetupJoin";
+    const eligible=await this.walletInputs(req.utxos,token,guestContribution);
+    if(guestContribution && !eligible.length)throw new ContributionFundingError("Your wallet has no spendable Preprod inputs for this pledge. Add test funds and refresh your wallet.","tADA");
+    check(eligible.length,token?`No eligible Preprod funds. Check your wallet for test ADA and ${currency}.`:"No ADA-only wallet inputs found on Preprod. Check the wallet network and funding.");
     const reserved=await this.reservedCollateral(req.collateralUtxos);
     const reservedRefs=new Set(reserved.map(u=>id(u.input)));
     const funding=eligible.filter(u=>!reservedRefs.has(id(u.input)));
@@ -441,7 +443,7 @@ export class Pilot {
     this.drafts.set(ticket,{event,built,summary,ttl:Date.now()+120000});
     return {ticket,tx:built.tx,hash:event.hash,summary,...(token?{settlementAsset:token}:{}),fee:String(built.fee),collateral:String(built.collateral?.total??0n),
       outputs:built.outputs.map(o=>({address:o.address,label:o.label,lovelace:String(o.value.lovelace),change:!!o.change,
-        ...((token||action==="join")?{assets:Object.entries(o.value).filter(([unit])=>unit!=="lovelace").map(([unit,amount])=>({unit,quantity:String(amount)}))}:{})}))};
+        ...((token||guestContribution)?{assets:Object.entries(o.value).filter(([unit])=>unit!=="lovelace").map(([unit,amount])=>({unit,quantity:String(amount)}))}:{})}))};
   }
   async submit(req:Request){
     const draft=this.drafts.get(req.ticket);
