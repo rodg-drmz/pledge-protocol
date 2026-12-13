@@ -10,6 +10,16 @@ Pledge helps a group fund a plan together. A host shares an invite, guests reser
 2. **Choose an invite.** Check its currency, price, dates and refund terms. Choose **Reserve seats** for your party or **Sponsor only** to contribute without attending, where offered. Select **Review and Pledge**, check the amount and network fee, then sign in your wallet. A script transaction may need separate ADA-only collateral, which the review shows alongside the fee. A submitted transaction has a receipt. The seat count updates once the coordinator observes the deposit on Preprod.
 3. **Find or share the event.** **My Pledges** shows events tied to your connected wallet, with active events before past ones. **Saved** keeps bookmarks on this device. Inside an event, **Share invite** opens its QR code and copyable link. Anyone can open the link and read the terms before connecting. [My Pledges](https://pledge-preprod-production.up.railway.app/pledge/#mine)
 
+### Community Giveaway
+
+Open the [Community Giveaway template](https://pledge-preprod-production.up.railway.app/pledge/#community-giveaway) under **Discover pledges → Host from a template**. For a local trading-card giveaway, choose two boxes such as Mudwater Bored Ape Yacht Club and Pudgy Penguins, or enter VeeFriends. Each supporter pledges Pledge Demo tUSDM for one box or either. The organizer locks 4 refundable tADA. Each pledge adds 2 refundable tADA.
+
+Set each box’s maximum purchase price, a funding deadline, a later reimbursement deadline, and two different Preprod wallets for the buyer and the receipt reviewer. A 1,300 Demo tUSDM purchase needs 1,313.131313 including the protocol fee. For a quick rehearsal, set each purchase limit to 20 and pledge 21. If both boxes qualify, dedicated support decides the winner. The first listed box wins a tie.
+
+The buyer may front the purchase in dollars. Once funding closes, the buyer enters the actual price and selects a redacted receipt file for the winning box. Share that file privately with the reviewer. The app publishes only its SHA-256 fingerprint and amount. The reviewer checks the receipt and selects the identical file to approve reimbursement. Preprod pays in demo tokens, which have no dollar value.
+
+Winning-box pledges are used first, then flexible pledges, oldest first in each group. One settlement reimburses the buyer, pays the 1% protocol fee, and returns excess or unused contributions and reserves. The reviewer supplies 4 tADA for the buyer and fee outputs, plus the network fee. The organizer can cancel before payout. If neither goal is met or reimbursement expires, anyone can submit a full refund with no protocol fee. A pledge supports the purchase of the giveaway box and confers no entry or prize rights.
+
 ### Public examples
 
 These invites have real Preprod transactions behind them. Registration times below are Pacific. The invite shows current availability and deadlines in your local time. After registration closes, you can still inspect the record or host your own version from a template.

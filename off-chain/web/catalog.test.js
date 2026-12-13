@@ -59,3 +59,16 @@ describe("My Pledges",()=>{
     expect(walletCollectionGroup(p,undefined)).toBeUndefined()
   })
 })
+
+describe("Community Giveaway collections",()=>{
+  const box={terms:{kind:"giveaway",closes:200},entries:[{address:"donor"}],phase:"open",buyerKey:"buyer",reviewerKey:"reviewer"}
+  it("lists open funding and retains settled giveaways in the reviewer's history",()=>{
+    expect(acceptsContribution(box,100)).toBe(true)
+    expect(acceptsContribution({...box,entries:Array(32).fill({address:"donor"})},100)).toBe(false)
+    expect(acceptsContribution(box,201)).toBe(false)
+    const wallet={addr:"00reviewer",bech32:"reviewerAddress"}
+    expect(walletCollectionGroup(box,wallet)).toBe("active")
+    expect(walletCollectionGroup({...box,phase:"paid"},wallet)).toBe("past")
+    expect(walletCollectionGroup({...box,phase:"returnable"},{addr:"00guest",bech32:"donor"})).toBe("recovery")
+  })
+})

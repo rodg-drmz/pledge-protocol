@@ -1,3 +1,4 @@
+import {giveawayTemplate,isGiveaway,giveawayCard,giveawayCreateForm,giveawayDetails,giveawayRequest} from "./giveaways.js"
 import {transactionReview,renderTransactionReview} from "./review.js"
 import {availableFunds,contributionCost} from "./contribution-funds.js"
 import {meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency.ts"
@@ -26,7 +27,7 @@ const presets = [
   ["Learning", "Creative Coding", "East Village", 8]
 ].map(([category,title,place,price]) => ({id:"template-"+category, template:true, terms:{category,title,place,price}}))
 
-const templates=[meetupTemplate,...presets]
+const templates=[giveawayTemplate,meetupTemplate,...presets]
 
 let faucet, connected, review, ledger, ready=false, signing=false, connecting=false, refreshing
 const walletChoiceKey="pledge:preprod:wallet"
@@ -89,11 +90,11 @@ async function call(data) {
   return result
 }
 
-const activities = () => [...(ledger?.plans??[]), ...(ledger?.meetups??[])]
+const activities = () => [...(ledger?.plans??[]), ...(ledger?.meetups??[]),...(ledger?.giveaways??[])]
 const templatesAndPlans = () => [...activities().map(p=>({...p,id:p.hash})), ...templates]
 const isPlanLink = hash => /^#(?:invite|relaunch)\//.test(hash)
 const tab = () => document.body.dataset.page==="protection"?"protection":isPlanLink(location.hash)?"discover":
-  ({"#how":"how","#discover":"discover","#mine":"mine","#saved":"saved"}[location.hash] || "how")
+  ({"#how":"how","#community-giveaway":"discover","#discover":"discover","#mine":"mine","#saved":"saved"}[location.hash] || "how")
 const seatCount = p => isMeetup(p)?(p.seats??0):(p.seats??[]).reduce((sum,s)=>sum+(s.quantity??1),0)
 const seatLabel = n => n===1?"1 seat":n+" seats"
 
@@ -193,6 +194,7 @@ function exampleReferences(p,label) {
 }
 
 function card(p,featured=false,references="") {
+  if(isGiveaway(p))return giveawayCard(p,{esc,icon,coverPhoto,saved})
   const {title, category, place, price, early, late}=p.terms
   const dateText=isMeetup(p)?(p.template?"Choose one Meetup date":stamp(early)):p.template?"Choose two session times":day(early)+(day(early)===day(late)?"":" / "+day(late))
   const id=p.id??p.hash
@@ -241,7 +243,7 @@ function render() {
   )
   const featured=featuredOrder(activities())
   const rank=p=>p.hash===featured[0]?0:p.hash===featured[1]?1:2
-  list.sort((a,b)=>(browsing && sort==="featured"?rank(a)-rank(b):0) || (sort==="price"?a.terms.price-b.terms.price:
+  list.sort((a,b)=>(browsing && sort==="featured"?rank(a)-rank(b):0) || (sort==="price"?(a.terms.price??0)-(b.terms.price??0):
     sort==="full"?seatCount(b)-seatCount(a):(a.terms.early || 0)-(b.terms.early || 0)))
   const empty=q || filter!=="All"?'No matching pledges. <button data-action="reset">Clear filters</button>':
     view==="saved"?"Use the bookmark on a pledge to save it here.":connected?"Your hosted pledges and active deposits will appear here.":
@@ -344,6 +346,7 @@ export function recoveryPanel(p,wallet) {
 function viewPlan(p) {
   if (!p) return
   const t=p.terms
+  if(isGiveaway(p))return detail(t.title,giveawayDetails(p,connected,{esc,stamp,inviteControls}))
   const capacity=t.capacity??defaultCapacity
   const cover='<div class="banner">'+coverPhoto(t.category)+'</div>'
   const where=`<p class="location">${icon("pin")}${esc(t.place)} · ${t.price} ${meetupCurrency(t)} per seat</p>`
@@ -623,6 +626,10 @@ function redrawPlan() {
   const support=plan.querySelector("[name=support]")?.value
   const p=activities().find(p=>p.hash===plan.dataset.parent)
   if (!p) { $("#detail").close(); return }
+  if(isGiveaway(p)){
+    if(plan.dataset.head!==[p.stateRef,p.phase,connected?.bech32].join("|"))viewPlan(p)
+    return
+  }
   viewPlan(p)
   if(isMeetup(p)) {
     const newQuantity=$("#detail [name=quantity]")
@@ -734,6 +741,10 @@ function hostPayout() {
   $("#fee-estimate").textContent=""
 }
 function create(p) {
+  if(isGiveaway(p)){
+    if($("#create").open)$("#create").close()
+    return detail("Create a community giveaway",giveawayCreateForm(connected,esc))
+  }
   const form=$("#create form")
   form.reset()
   if (p) for (const key of ["title","place","category","price"]) form.elements[key].value=p.terms[key]
@@ -792,7 +803,7 @@ async function prepare(data) {
     draft=await call({...request,collateralUtxos})
   }
   checkCurrentWallet(account)
-  const selectedCurrency=meetupCurrency(data.meetupTerms??data.terms??plan?.terms)
+  const selectedCurrency=meetupCurrency(data.boxTerms??data.meetupTerms??data.terms??plan?.terms)
   if(isStableCurrency(selectedCurrency) && draft.settlementAsset!==tokenUnits[selectedCurrency])
     throw Error("This coordinator could not verify the selected Preprod asset. Refresh before reviewing again.")
   review={...draft,parent:data.parent}
@@ -902,12 +913,18 @@ function start() {
   capacityInput.max=maxCapacity
   const createForm=$("#create form")
   createForm.addEventListener("input",event=>{
+    if(event.target.name==="kind" && event.target.value==="giveaway")return create(giveawayTemplate)
     if(event.target.name==="threshold") createForm.elements.target.value=event.target.value==="attendance"?Math.min(20,Number(capacityInput.value)):200
     updateMeetupForm(createForm,event.target.name==="kind")
     updateMeetupSchedule(createForm)
     hostPayout()
   })
   $("#detail").addEventListener("submit",event=>{
+    if(event.target.matches("form[data-box]")){
+      event.preventDefault()
+      const boxForm=event.target
+      return transaction(async()=>prepare(await giveawayRequest(boxForm)))
+    }
     const form=event.target.closest("[data-contribution]")
     if(!form) return
     event.preventDefault()
@@ -1034,11 +1051,12 @@ function start() {
       focusView()
       if (location.hash==="#wallet") walletDialog()
       if (location.hash==="#guide") show("pledge-guide")
+      if (location.hash==="#community-giveaway") viewPlan(giveawayTemplate)
       if (location.hash==="#faucet") faucet.open()
     }
   })
   $("#detail").addEventListener("close",()=>{
-    if (isPlanLink(location.hash)) history.replaceState(null,"",location.pathname+location.search+"#discover")
+    if (isPlanLink(location.hash) || location.hash==="#community-giveaway") history.replaceState(null,"",location.pathname+location.search+"#discover")
   })
   for (const el of document.querySelectorAll("[data-icon]")) el.innerHTML=icon(el.dataset.icon)
   syncWalletChoice()
@@ -1047,6 +1065,7 @@ function start() {
   else {
     if (location.hash==="#wallet") walletDialog()
       if (location.hash==="#guide") show("pledge-guide")
+      if (location.hash==="#community-giveaway") viewPlan(giveawayTemplate)
       if (location.hash==="#faucet") faucet.open()
     if (["#examples","#sailing-example"].includes(location.hash)) focusView()
     refresh()

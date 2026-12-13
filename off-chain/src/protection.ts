@@ -37,7 +37,7 @@ export function protectionPage(shell: string, refs: References, revision?: strin
         </div></li>
         <li><span class="step-icon" data-icon="calendar" aria-hidden="true"></span><div>
           <h2>How refunds reach your wallet</h2>
-          <p>If a Meetup host cancels before payout, the transaction returns every seat pledge and sponsorship. Anyone can trigger returns after a missed goal or confirmation deadline. After a two-date plan expires, anyone can return its unused sponsorships and host reserve. Claim unused seat deposits from <a href="/pledge/#mine">My pledges</a>.</p>
+          <p>If a Meetup host cancels before payout, the transaction returns every seat pledge and sponsorship. Anyone can trigger returns after a missed goal or confirmation deadline. After a two-date plan expires, anyone can return its unused sponsorships and host reserve. Giveaway supporters recover all unused funds when the organizer cancels or someone submits refunds after a missed deadline. A successful reimbursement requires the buyer’s receipt fingerprint and a separate reviewer’s approval. Claim unused seat deposits from <a href="/pledge/#mine">My pledges</a>.</p>
         </div></li>
       </ul>
     </div>

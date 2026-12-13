@@ -506,3 +506,7 @@ dialog [hidden] {display:none!important}
 #review .review-actions button {width:auto;min-height:44px;margin:0}
 
 .grid .save[aria-pressed=true] {background:#694795;border-color:#d1b3ee}
+
+.giveaway-form{display:grid;gap:1rem;margin-block:1.2rem}.giveaway-form label,.giveaway-form .box-pair>div{display:grid;gap:.45rem}.giveaway-form input,.giveaway-form select{width:100%;min-width:0;box-sizing:border-box}.giveaway-form .box-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.giveaway-form p,.giveaway-form small,.box-totals span{color:var(--muted,#c6b8d2)}.box-totals{display:grid;gap:.65rem;margin-block:1rem}.box-totals>div{display:grid;gap:.25rem;border-bottom:1px solid #493954;padding-block:.45rem}.giveaway-detail code{overflow-wrap:anywhere}.giveaway-detail details{margin-block:1rem}@media(max-width:520px){.giveaway-form .box-pair{grid-template-columns:1fr}}
+
+.review-facts dd{overflow-wrap:anywhere}

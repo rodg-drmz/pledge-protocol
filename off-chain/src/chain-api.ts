@@ -1,3 +1,4 @@
+import {isBoxAction} from "./giveaway.js";
 import {isFlexAction} from "./flexible.js";
 import {formatToken,tokenUnits} from "./meetup-currency.js";
 import {Faucet} from "./faucet.js";
@@ -26,7 +27,7 @@ if(sharedPilotOrigin && (!sharedPilotOrigin.startsWith("https://") || new URL(sh
   throw Error("PLEDGE_SHARED_PILOT_ORIGIN must be an HTTPS origin.");
 let dispenser:Faucet|undefined;
 const faucetActions=["faucetStatus","faucetClaim","faucetReceipt"];
-const publicAction=(action:string)=>faucetActions.includes(action)||isMeetupAction(action)||isFlexAction(action)||["status","join","create","settle","refund","submit"].includes(action);
+const publicAction=(action:string)=>faucetActions.includes(action)||isMeetupAction(action)||isFlexAction(action)||isBoxAction(action)||["status","join","create","settle","refund","submit"].includes(action);
 async function hostedRequest(data:Record<string,unknown>){
   try {
     const response=await fetch(sharedPilotOrigin+"/pledge/chain",{method:"POST",redirect:"error",
@@ -42,6 +43,8 @@ export async function sharedInvite(hash:string){
   const response=await hostedRequest({action:"status"});
   if(response.status!==200) throw new Error("Shared pilot unavailable.");
   const status=response.body as unknown as Awaited<ReturnType<Pilot["status"]>>;
+  const box=status.giveaways?.find(p=>p.hash===hash);
+  if(box)return {terms:box.terms,acceptsDeposits:box.phase==="open"};
   const meetup=status.meetups.find(p=>p.hash===hash);
   if(meetup)return {terms:meetup.terms,acceptsDeposits:meetup.phase==="open"};
   const plan=status.plans.find(p=>p.hash===hash);
@@ -72,7 +75,7 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
         const [hosted,here]=await Promise.all([hostedRequest({action}).catch(()=>null),pilot.status().catch(()=>null)]);
         if(hosted?.status!==200){
           if(!here)throw new UserError("The shared pilot and local recovery are unavailable. Refresh shortly.");
-          res.end(JSON.stringify({...here,meetups:[],plans:here.plans.filter(p=>p.feeBps===0),sharedUnavailable:true}));return;
+          res.end(JSON.stringify({...here,giveaways:[],meetups:[],plans:here.plans.filter(p=>p.feeBps===0),sharedUnavailable:true}));return;
         }
         const shared=hosted.body as unknown as Awaited<ReturnType<Pilot["status"]>>;
         if(!here){res.end(JSON.stringify({...shared,shareOrigin:sharedPilotOrigin}));return;}
@@ -110,7 +113,7 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
       res.writeHead(400).end(JSON.stringify({error:e.message,fundingCurrency:e.currency}));return;
     }
     // No raw transport, wallet or SDK errors in browser responses.
-    if((["refund","settle","collectFees"].includes(action) || isMeetupAction(action) || isFlexAction(action)) && TxBuildError.is(e,"INSUFFICIENT_COLLATERAL")){
+    if((["refund","settle","collectFees"].includes(action) || isMeetupAction(action) || isFlexAction(action) || isBoxAction(action)) && TxBuildError.is(e,"INSUFFICIENT_COLLATERAL")){
       const amount=e.details.required;
       res.writeHead(400).end(JSON.stringify({
         error:"Your wallet needs a separate ADA-only input for collateral. Check the wallet’s collateral setting and try again.",

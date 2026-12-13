@@ -6,6 +6,7 @@ const northPark="de6a076cd7ff8ce9826875cfb6e413e9c184f4110217ade1d5c1a5cb58b4cf2
 
 export function acceptsContribution(p,now=Date.now()) {
   if(p.template || !p.terms || !(p.terms.closes>now)) return false
+  if(p.terms.kind==="giveaway")return p.phase==="open" && p.entries.length<32
   if(isMeetup(p)) return p.phase==="open" && (p.seats<p.terms.capacity || p.sponsors<10)
   return !!p.partySeats && p.feeBps===100 && !p.expired && (p.sponsorshipOpen || p.slots.some(s=>s.joinable))
 }
@@ -36,6 +37,10 @@ export function walletCollectionGroup(p,wallet) {
   const key=wallet?.addr.slice(2,58)
   if (!key || p.template) return
   const host=p.hostKey===key || p.venue===wallet.bech32
+  if(p.terms?.kind==="giveaway"){
+    if(!host && ![p.buyerKey,p.reviewerKey].includes(key) && !p.entries.some(e=>e.address===wallet.bech32))return
+    return ["paid","returned","cancelled"].includes(p.phase)?"past":p.phase==="returnable"?"recovery":"active"
+  }
   if (isMeetup(p)) {
     if (!host && !p.entries.some(e=>e.address===wallet.bech32)) return
     if (["confirmed","cancelled","returned"].includes(p.phase)) return "past"

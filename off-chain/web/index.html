@@ -136,6 +136,7 @@
 
 <dialog id="pledge-guide" aria-labelledby="guide-title"><button class="close" data-action="cancel" aria-label="Close" data-icon="close"></button>
 <div class="content"><h2 id="guide-title">Pledge guide</h2>
+<details><summary>Which box would you fund?</summary><p>Choose Community Giveaway under Discover pledges. Back one of two card boxes or support either with one pledge. A buyer can pay the store in dollars and a second organizer checks the receipt before reimbursement in Demo tUSDM. When neither box reaches its goal, anyone can submit the refund.</p></details>
 <details open><summary>Get started on Preprod</summary><p>Switch your Cardano wallet to Preprod and connect. Choose Get test funds at the top of How it Works to claim your starter pack. Pledge pays the network fee and sends a separate 5 tADA output for wallet collateral. The three Pledge demo tokens have no dollar value. Each uses six decimals, so a wallet displaying raw units may show 50,000,000 for 50 tokens. Open the receipt to see when the pack arrives. You can also explore the three simulations without connecting.</p></details>
 <details><summary>Create and share a pledge</summary><p>Choose a template in Discover or create your own. Set the place, price, group size and local dates. Review the reserve and network fee, then sign to publish. Open the pledge and choose Share invite to show the QR code, copy the link or download the QR image. Guests can read the terms before connecting.</p></details>
 <details><summary>Host a single-date Meetup</summary><p>Choose 1–30 seats, one currency, and either a minimum attendance or a funding goal. Guests can keep pledging until registration closes, even after reaching the goal. Leave more than five minutes for registration and another five to confirm before the event. The host locks a refundable 3 tADA reserve.</p><p>Guests can reserve several seats at once or sponsor without attending. Up to ten sponsorships can contribute to a Meetup. Stablecoin contributions include 2 tADA per contribution, returned on payout or refund. Choose a currency labeled Demo to use Pledge faucet tokens. Issuer-token Meetups require the issuer’s own Preprod asset.</p></details>
@@ -152,7 +153,7 @@
 </div>
 <form>
 <fieldset><legend>Event</legend><div class="create-fields">
-<label>Format<select name="kind"><option value="flexible">Two possible dates</option><option value="meetup">Single-date Meetup</option></select></label>
+<label>Format<select name="kind"><option value="flexible">Two possible dates</option><option value="meetup">Single-date Meetup</option><option value="giveaway">Community Giveaway</option></select></label>
 <label>Event name<input required maxlength="64" name="title" placeholder="San Diego Meetup"></label>
 <label>Location<input required maxlength="64" name="place" placeholder="Balboa Park"></label>
 <label>Category<select name="category"><option>Sports</option><option>Outdoors</option><option>Art</option><option>Music</option><option>Food</option><option>Learning</option><option>Networking</option></select></label>

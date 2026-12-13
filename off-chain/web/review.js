@@ -15,10 +15,16 @@ function outputAmounts(o) {
 }
 
 export function transactionReview(data,plan,draft,stamp) {
-  const action=({flexCreate:"create",flexJoin:"join",flexRefund:"refund",flexSettle:"settle"}[data.action]??data.action), t=data.meetupTerms??data.terms??plan?.terms
+  const action=({flexCreate:"create",flexJoin:"join",flexRefund:"refund",flexSettle:"settle"}[data.action]??data.action), t=data.boxTerms??data.meetupTerms??data.terms??plan?.terms
   const rows=[["Network","Cardano Preprod"]]
   let title=titles[action], total, summary=draft.summary
-  if(action==="flexSponsor"){
+  if(action.startsWith("box")){
+    title={boxCreate:"Publish community giveaway",boxJoin:"Back a giveaway box",boxClaim:"Submit purchase receipt",boxPay:"Approve buyer reimbursement",boxCancel:"Cancel and refund",boxReturn:"Return all pledges"}[action]
+    rows.push(["Funding closes",stamp(t.closes)],["Reimburse by",stamp(t.confirmBy)])
+    if(action==="boxCreate"){rows.push(["Box A",t.boxA+" · up to "+t.capA+" Demo tUSDM"],["Box B",t.boxB+" · up to "+t.capB+" Demo tUSDM"],["Buyer",t.buyer],["Receipt reviewer",t.reviewer]);total=["Refundable reserve","4 tADA"]}
+    if(action==="boxJoin"){rows.push(["Your choice",[t.boxA,t.boxB,"Either box"][data.choice]]);total=["You lock now",data.support+" Demo tUSDM + 2 tADA"]}
+    if(action==="boxClaim" || action==="boxPay")total=["Buyer reimbursement",(data.support??plan.price/1e6)+" Demo tUSDM"]
+  }else if(action==="flexSponsor"){
     const cur=meetupCurrency(t)
     title="Sponsor either date"
     rows.push(["Bookings close",stamp(t.closes)],["Seats reserved","None"],["Pledge fee on payout","1% from pledged funds"])

@@ -642,3 +642,69 @@ describe("Preprod interface",()=>{
     }finally{rmSync(dir,{recursive:true,force:true});}
   },120000);
 });
+
+describe("Community Giveaway",()=>{
+  it.runIf(hasBundledBlueprint())("reimburses one buyer after independent review and refunds short funding in full",async()=>{
+    const dir=mkdtempSync(join(tmpdir(),"pledge-box-"));
+    try{
+      const {app,payer,rows}=testLedger(dir),unit=tokenUnits["Demo tUSDM"];
+      const host=await payer(901),buyer=await payer(902),reviewer=await payer(903);
+      const guest=await payer(904,{[unit]:"3000000000"}),other=await payer(905,{[unit]:"3000000000"});
+      const addr=(n:number)=>rows.find(u=>u.input.txHash===String(n).padStart(64,"0"))!.output.address;
+      const buyerAddress=addr(902),reviewerAddress=addr(903),guestAddress=addr(904),otherAddress=addr(905);
+      await host("setup");
+      const closes=Date.now()+600000,confirmBy=closes+600000;
+      const boxTerms={kind:"giveaway",currency:"Demo tUSDM",title:"DRMZ Community Giveaway",place:"San Diego",boxA:"Mudwater",boxB:"Pudgy Penguins",capA:1300,capB:1300,buyer:buyerAddress,reviewer:reviewerAddress,closes,confirmBy};
+      const create=()=>host("boxCreate",{boxTerms});
+      await expect(host("boxCreate",{boxTerms:{...boxTerms,reviewer:buyerAddress}})).rejects.toThrow(/different/i);
+      const parent=await create(),shortfall=await create(),abandoned=await create(),cancelled=await create();
+      const pledge=(wallet:typeof guest,id:string,choice:number,support:number)=>wallet("boxJoin",{parent:id,choice,support});
+      await pledge(guest,parent,0,800);await pledge(other,parent,1,800);await pledge(guest,parent,2,550);
+      await pledge(other,shortfall,2,500);await pledge(other,abandoned,2,1350);
+      await pledge(guest,cancelled,1,25);await expect(other("boxCancel",{parent:cancelled})).rejects.toThrow(/organizer/i);
+      await host("boxCancel",{parent:cancelled});
+      const receiptHash="ab".repeat(32),claim={parent,receiptHash,support:1250};
+      await expect(buyer("boxClaim",claim)).rejects.toThrow();
+      vi.setSystemTime(closes+10000);
+      await expect(guest("boxJoin",{parent,choice:2,support:5})).rejects.toThrow();
+      await expect(guest("boxClaim",claim)).rejects.toThrow(/buyer/i);
+      await expect(buyer("boxClaim",{...claim,support:1301})).rejects.toThrow(/limit/i);
+      await buyer("boxClaim",claim);
+      await expect(buyer("boxPay",{parent,receiptHash})).rejects.toThrow(/reviewer/i);
+      await expect(reviewer("boxPay",{parent,receiptHash:"aa".repeat(32)})).rejects.toThrow(/receipt/i);
+      const tx=await reviewer("boxPay",{parent,receiptHash});
+      const quantity=(hash:string,index:number)=>rows.find(u=>u.input.txHash===hash && u.input.outputIndex===index)?.output.amount.find(a=>a.unit===unit)?.quantity??"0";
+      expect(quantity(tx,1)).toBe("1250000000");expect(quantity(tx,2)).toBe("12626262");
+      expect(quantity(tx,3)).toBe("0");expect(quantity(tx,4)).toBe("800000000");expect(quantity(tx,5)).toBe("87373738");
+      expect(rows.find(u=>u.input.txHash===tx && u.input.outputIndex===1)?.output.address).toBe(buyerAddress);
+      expect(rows.find(u=>u.input.txHash===tx && u.input.outputIndex===4)?.output.address).toBe(otherAddress);
+      expect(rows.find(u=>u.input.txHash===tx && u.input.outputIndex===5)?.output.address).toBe(guestAddress);
+      await expect(reviewer("boxPay",{parent,receiptHash})).rejects.toThrow();
+      const refund=await reviewer("boxReturn",{parent:shortfall});expect(quantity(refund,1)).toBe("500000000");
+      await expect(guest("boxReturn",{parent:abandoned})).rejects.toThrow();
+      vi.setSystemTime(confirmBy+10000);
+      const expired=await guest("boxReturn",{parent:abandoned});expect(quantity(expired,1)).toBe("1350000000");
+      expect((await app.status()).giveaways.map(p=>p.phase).sort()).toEqual(["cancelled","paid","returned","returned"]);
+    }finally{rmSync(dir,{recursive:true,force:true});}
+  },180000);
+});
+
+it.runIf(hasBundledBlueprint())("settles a 32-contribution giveaway within Preprod transaction limits",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"pledge-box-capacity-"));
+  try{
+    const {payer,rows}=testLedger(dir),unit=tokenUnits["Demo tUSDM"];
+    const host=await payer(951),buyer=await payer(952),sponsor=await payer(953,{[unit]:"3000000000"});
+    const addr=(i:number)=>rows.find(u=>u.input.txHash===String(i).padStart(64,"0"))!.output.address;
+    const reviewer=addr(951),buyerAddress=addr(952);
+    await host("setup");
+    const closes=Date.now()+900000,confirmBy=closes+900000;
+    const parent=await host("boxCreate",{boxTerms:{kind:"giveaway",currency:"Demo tUSDM",title:"Large meetup",place:"San Diego",boxA:"Mudwater",boxB:"VeeFriends",capA:1300,capB:1300,buyer:buyerAddress,reviewer,closes,confirmBy}});
+    for(let i=0;i<32;i++)await sponsor("boxJoin",{parent,choice:i<28?2:1,support:50});
+    await expect(sponsor("boxJoin",{parent,choice:0,support:1})).rejects.toThrow(/32 commitments/);
+    vi.setSystemTime(closes+9000);
+    const receiptHash="ee".repeat(32);
+    await buyer("boxClaim",{parent,receiptHash,support:1300});
+    const tx=await host("boxPay",{parent,receiptHash});
+    expect(rows.filter(u=>u.input.txHash===tx).length).toBeGreaterThanOrEqual(35);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+},240000);
