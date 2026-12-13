@@ -1,3 +1,4 @@
+import {activityImagePath} from "../src/activity-images.ts"
 import {giveawayTemplate,isGiveaway,giveawayCard,giveawayCreateForm,giveawayDetails,giveawayRequest} from "./giveaways.js"
 import {transactionReview,renderTransactionReview} from "./review.js"
 import {availableFunds,contributionCost} from "./contribution-funds.js"
@@ -106,7 +107,9 @@ export function livePlan(plans=activities()) {
   return plans.find(p=>p.hash===hopnonymousMeetup)
 }
 
-function coverPhoto(category) {
+function coverPhoto(terms) {
+  if(terms.kind==="giveaway") return `<img class="activity-photo" src="${activityImagePath(terms)}" width="1200" height="600" alt="">`
+  const {category}=terms
   return `<pledge-photo class="activity-photo" category="${esc(category)}" aria-hidden="true"></pledge-photo>`
 }
 
@@ -115,7 +118,7 @@ function updateSpotlight() {
   const {title,place,category,price}=plan?.terms || {title:"DRMZ Meetup",place:"Hopnonymous",category:"Learning",price:10}
   const seats=plan ? progressRows(plan) : '<p class="example-rule">A single-date Meetup with a 20-seat minimum and room for 30.</p>'
   const action=plan ? `<button class="spotlight-link" data-open="${plan.hash}">View pledge ${icon("arrow")}</button>` : `<a class="spotlight-link" href="/pledge/invite/${hopnonymousMeetup}">View pledge ${icon("arrow")}</a>`
-  $("#spotlight").innerHTML=`<div class="invite-frame"><div class="invite-image">${coverPhoto(category)}
+  $("#spotlight").innerHTML=`<div class="invite-frame"><div class="invite-image">${coverPhoto({category})}
     <span class="window-label">${plan && acceptsContribution(plan)?"Open on Preprod":"Preprod Meetup"}</span><div class="invite-caption">
     <span>${icon("pin")}${esc(place)}</span><h2>${esc(title)}</h2></div></div>
     <div class="invite-body">${seats}<div class="invite-bottom"><span><b>${price} ${meetupCurrency(plan?.terms)}</b> / seat</span>${action}</div></div></div>`
@@ -208,7 +211,7 @@ function card(p,featured=false,references="") {
   const receipt=isMeetup(p) && ["confirmed","cancelled","returned"].includes(p.phase) && /^[0-9a-f]{64}$/.test(p.receipt??"")?
     `<a class="text-link receipt-link" href="https://preprod.cardanoscan.io/transaction/${p.receipt}" target="_blank" rel="noopener noreferrer">${p.phase==="confirmed"?"View payout":"View refund"} ↗</a>`:""
   return `<article class="${p.template?"template-card":featured?"featured-pledge":""}">
-    <div class="cover">${coverPhoto(category)}<span class="badge">${p.template?"Template":isMeetup(p)?"Single date":p.partySeats?"Two dates":"Previous pilot"} · ${esc(category)}</span>
+    <div class="cover">${coverPhoto(p.terms)}<span class="badge">${p.template?"Template":isMeetup(p)?"Single date":p.partySeats?"Two dates":"Previous pilot"} · ${esc(category)}</span>
       <button class="save" data-save="${id}" aria-label="${saved.has(id)?"Unsave":"Save"} ${esc(title)}" aria-pressed="${saved.has(id)}">${icon("bookmark")}</button></div>
     <div class="info"><div class="row"><h3><button data-open="${id}">${esc(p.label??title)}</button></h3>${giveaway?"":`<strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong>`}</div>
     <p>${icon("pin")}${esc(place)}</p><p>${icon(giveaway?"group":"calendar")}${schedule}</p>
@@ -352,9 +355,9 @@ export function recoveryPanel(p,wallet) {
 function viewPlan(p) {
   if (!p) return
   const t=p.terms
-  if(isGiveaway(p))return detail(t.title,giveawayDetails(p,connected,{esc,stamp,inviteControls}))
   const capacity=t.capacity??defaultCapacity
-  const cover='<div class="banner">'+coverPhoto(t.category)+'</div>'
+  const cover='<div class="banner">'+coverPhoto(t)+'</div>'
+  if(isGiveaway(p))return detail(t.title,giveawayDetails(p,connected,{esc,stamp,inviteControls}),cover)
   const where=`<p class="location">${icon("pin")}${esc(t.place)} · ${t.price} ${meetupCurrency(t)} per seat</p>`
   if (p.template) {
     detail(p.label??t.title, where+`<p>${isMeetup(p)?"Choose your event name, venue and dates. Host a single Meetup with sponsorships or offer guests two session times.":"Pick two times and publish your own pledge on Preprod."}</p>

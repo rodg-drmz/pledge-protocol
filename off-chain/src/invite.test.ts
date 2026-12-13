@@ -22,3 +22,13 @@ it("shows the chosen token for both seat price and funding goal in a share previ
   const tokenTerms={...terms,kind:"meetup" as const,currency:"tUSDM" as const,threshold:"funding" as const,target:100,confirmBy:4500};
   expect(invitePage(html,{terms:tokenTerms,acceptsDeposits:true},url,3000)).toContain("20 tUSDM per seat · up to 6 seats. Goal: 100 tUSDM.");
 });
+
+it("uses trading cards for a giveaway and preserves the networking photo for a Meetup",()=>{
+  const giveaway={kind:"giveaway" as const,currency:"Demo tUSDM" as const,title:"Card box",place:"San Diego",
+    category:"Networking" as const,boxA:"Box A",boxB:"Box B",capA:20,capB:20,buyer:"buyer",reviewer:"reviewer",closes:4000,confirmBy:4500};
+  const networkMeetup={...terms,kind:"meetup" as const,category:"Networking",threshold:"attendance" as const,target:3,confirmBy:4500};
+  for(const [plan,image] of [[giveaway,"community-giveaway"],[networkMeetup,"coding"]] as const){
+    const page=invitePage(html,{terms:plan,acceptsDeposits:true},url,3000);
+    expect(page).toContain('property="og:image" content="'+url.origin+'/pledge/images/'+image+'.webp"');
+  }
+});

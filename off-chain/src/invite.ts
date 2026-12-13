@@ -1,10 +1,8 @@
+import {activityImagePath} from "./activity-images.js";
 import {meetupCurrency} from "./meetup-currency.js";
 import {defaultCapacity} from "./match.js";
 import type {Pilot} from "./preprod.js";
 
-export const categoryImages:Record<string,string>={
-  Sports:"pickleball",Outdoors:"sunset-sailing",Art:"pottery",Music:"music",Food:"pasta",Learning:"coding",Networking:"coding",
-};
 const escape=(value:string)=>value.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 type Invite=NonNullable<ReturnType<Pilot["inviteTerms"]>>;
 
@@ -14,7 +12,7 @@ export function invitePage(html:string,invite:Invite,url:URL,now=Date.now()){
   const date=(time:number)=>new Intl.DateTimeFormat("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"}).format(time)+" UTC";
   const availability=now>=t.closes?"Pledging closed.":!acceptsDeposits?"Previous pilot · closed to new deposits.":"Open for current availability.";
   const description="kind" in t && t.kind==="giveaway"?t.place+" · Which box would you fund? "+t.boxA+", "+t.boxB+", or either. Funding closes "+date(t.closes)+". "+availability+" Cardano Preprod.":"kind" in t?`${t.place} · ${date(t.early)} · ${t.price} ${meetupCurrency(t)} per seat · up to ${t.capacity} seats. Goal: ${t.target} ${t.threshold==="attendance"?"seats":meetupCurrency(t)}. ${now>=t.closes || !acceptsDeposits?"Pledging closed.":"Reserve seats or sponsor this Meetup."} Cardano Preprod.`:`${t.place} · ${t.price} ${meetupCurrency(t)} per person · ${t.capacity??defaultCapacity} seats per session. ${date(t.early)} or ${date(t.late)}. ${availability} Cardano Preprod.`;
-  const image=new URL("/pledge/images/"+categoryImages[t.category]+".webp",url);
+  const image=new URL(activityImagePath(t),url);
   const tags=[
     '<meta name="description" content="'+escape(description)+'">',
     '<meta property="og:title" content="'+escape(title)+'">',

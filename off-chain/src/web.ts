@@ -1,5 +1,6 @@
 import {chainApi,inviteTerms,publicOrigin,sharedInvite,sharedPilotOrigin,verification} from "./chain-api.js";
-import {categoryImages,invitePage} from "./invite.js";
+import {activityImages} from "./activity-images.js";
+import {invitePage} from "./invite.js";
 import {protectionPage} from "./protection.js";
 import {createServer} from "node:http";
 import {readFileSync} from "node:fs";
@@ -9,7 +10,7 @@ const bind=process.env.PLEDGE_BIND_ADDRESS || "127.0.0.1";
 if(bind!=="127.0.0.1" && !publicOrigin)throw Error("Configure PLEDGE_PUBLIC_ORIGIN before binding a public service.");
 const files=new Set(["preprod.js","preprod.css","index.html","style.css"]);
 const logos=new Set(["vespr","lace","eternl","gamechanger"].map(id=>"wallets/"+id+".png"));
-const images=new Set(Object.values(categoryImages).map(name=>"images/"+name+".webp"));
+const images=new Set(Object.values(activityImages).map(name=>"images/"+name+".webp"));
 const read=(name:string)=>readFileSync(new URL("../web/"+name,import.meta.url));
 
 createServer(async(req,res)=>{

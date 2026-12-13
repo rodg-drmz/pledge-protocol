@@ -1,42 +1,27 @@
-# Cardano DevX delivery checklist
+# Cardano DevX submission
 
-[Official rules](https://alwaystrue.io/terms-hackathon) · [Event and forms](https://alwaystrue.io/hackathon). Dates are December 2026 in Pacific time (UTC−8).
+Pledge Protocol is a solo DRMZ entry by Rodrigo Gomez in payments and escrow. The public app runs on Cardano Preprod. [App](https://pledge-preprod-production.up.railway.app/pledge/) · [Repository](https://github.com/rodg-drmz/pledge-protocol) · [Official rules](https://alwaystrue.io/terms-hackathon)
 
-## Entry · Thursday 10, 4:00 AM to 3:59 PM
+## Try the entry
 
-- [x] Individual Luma registration confirmed by participant.
-- [x] Public repository from creation after opening, generated scaffold as the root commit.
-- [x] Solo kickoff form submitted by participant for the public repository.
-- [ ] Confirm individual eligibility. Keep personal details and confirmation receipts private.
+| What to inspect | Where to start |
+| --- | --- |
+| One seat deposit can back either of two dates and can be spent once | [Wallet-free Sunset Sailing exercise](https://pledge-preprod-production.up.railway.app/pledge/#sailing-example) |
+| A completed stablecoin payout, a host cancellation, and an expired deposit recovery | [Public Preprod receipts](README.md#check-the-drmz-preprod-pilot) |
+| Two trading-card boxes competing for the same flexible support | [Published DRMZ Community Giveaway](https://pledge-preprod-production.up.railway.app/pledge/invite/f9813770557d0b18200d20edce3a19ee188f253392e1257e9c0ec435e00c5902) · [Launch transaction](https://preprod.cardanoscan.io/transaction/f9813770557d0b18200d20edce3a19ee188f253392e1257e9c0ec435e00c5902) |
+| Wallet signatures, fees, refunds and the trust placed in the organizer and receipt reviewer | [How payouts work](README.md#host-a-pledge) · [Protocol specification](spec/pledge.md) |
 
-## Reviewer entry points
+The giveaway has a confirmed launch on public Preprod. Automated signed-transaction tests cover reimbursement, cancellation, underfunding, expiry and the 32-contribution limit. The buyer shares purchase evidence privately with a separate reviewer. The contract checks signatures and payout amounts. For the sponsored two-date format, an independent public guest sponsorship followed by a first-session payout is a remaining demonstration milestone.
 
-- [Public Preprod app](https://pledge-preprod-production.up.railway.app/pledge/) and [wallet-free Sunset Sailing example](https://pledge-preprod-production.up.railway.app/pledge/#sailing-example).
-- [Protection and contract references](https://pledge-preprod-production.up.railway.app/pledge/protection) and [recorded pilot receipts](README.md#check-the-drmz-preprod-pilot).
-- [Published code](https://github.com/rodg-drmz/pledge-protocol), [specification](spec/pledge.md) and [verification workflow](https://github.com/rodg-drmz/pledge-protocol/actions/workflows/verify.yml).
+## Technical checks
 
-## Engineering
+- GitHub reports that the public repository was created December 10, 2026 at 14:43 UTC. The root commit contains the generated Aiken, MeshJS, Yaci and ContractsLibrary Settings scaffold. [Root commit](https://github.com/rodg-drmz/pledge-protocol/commit/c4ea0193893820bc4622a52c2fae5345117f5132)
+- The README identifies the team, the supported formats, the public contracts and marker policies, and the steps to reproduce the app. With a Demeter Ogmios v6 Preprod key in the local environment, the launch command is `./pledge web`. [Local setup](README.md#run-locally) · [Environment example](.env.example)
+- The verification workflow runs `just build` and `just test` in a clean checkout with the Yaci devnet required. Use the run for the SHA entered in the final form. [Verification workflow](https://github.com/rodg-drmz/pledge-protocol/actions/workflows/verify.yml?query=branch%3Amain)
+- Individual Luma registration and the solo kickoff submission were previously confirmed by the participant. Eligibility, contact details and form receipts stay with the participant.
 
-- [x] Generate the ContractsLibrary Settings example with Aiken, MeshJS and Yaci.
-- [x] Implement the Pledge validator, matcher and settlement transactions in the devnet scenario with ContractsLibrary Settings.
-- [x] Connect the matcher and transaction builders to the application. Offline signatures tested with disposable wallets.
-- [x] Add original validator tests for the cases in [the protocol design](spec/pledge.md).
-- [x] The [clean GitHub runner](https://github.com/rodg-drmz/pledge-protocol/actions/runs/48906020836) passed both commands, including flexible-session settlement and Meetup cancellation on Yaci during a Settings pause. Recheck CI for the exact SHA submitted.
-- [x] Include a root .env.example with a blank provider-key field.
-- [x] Implement a Preprod frontend with a reviewer-supplied Demeter Ogmios 6 key and document one launch command.
-- [ ] Verify the frontend from a clean checkout against Preprod with independent wallets.
-- [x] Publish the standalone Railway pilot. Record the Settings launch, derived party-seat address and earlier pilot receipts in the README.
-- [x] Record the [two-date DRMZ Meetup launch](https://preprod.cardanoscan.io/transaction/de6a076cd7ff8ce9826875cfb6e413e9c184f4110217ade1d5c1a5cb58b4cf27) on Preprod.
-- [ ] Record an independent guest pledge and payout on the current flexible-date contract.
-- [x] Record the [single-date Meetup launch on Preprod](https://preprod.cardanoscan.io/transaction/4ee4feb496e999d6a8de43404fc349f11589bd536b8ce305d57ec67e127ff9ac) and its event marker policy ID in the README.
-- [x] Record the [Demo tUSDM host payout](https://preprod.cardanoscan.io/transaction/afebbd665f5f83f1720d6a4f4d7487118d476ebafa3e429cace7d156468ae870) and [host cancellation returning an independent guest’s contribution](https://preprod.cardanoscan.io/transaction/3c025232bc5a2f51578c94bfe3a69cb14762aa2e06f0f39612b73b30852a0817) on Preprod. Both receipts are linked in the README.
-- [x] Document team, project overview and generated components. Update attribution as new dependencies are added.
+## Final handoff
 
-## Code freeze · Sunday 13 before 10:00 AM
+Submit the public repository URL, the full tested Git commit SHA and the Railway URL through the official final form before **Sunday, December 13, 2026 at 10:00 a.m. Pacific (18:00 UTC)**. The form also asks for personal developer-tool feedback. Use the deadline in the official rules. Save the submission receipt privately. [Final form](https://docs.google.com/forms/d/e/1FAIpQLScbpZwX06FYik69ok_DODGKyIpzinC1sX8ifBPry3sJS5uJBQ/viewform) · [Event and schedule](https://alwaystrue.io/hackathon)
 
-- [ ] Check all remaining requirements and confirm a clean working tree. Push the tested revision. Verify the full SHA from `git rev-parse HEAD` against `git ls-remote origin refs/heads/main`.
-- [ ] Submit the repository URL and exact tested SHA through the final form. A hosted frontend URL is optional. Retain a private receipt.
-
-## Business phase · Monday 14 and Tuesday 15
-
-- [ ] Prepare a profitability pitch using observed pilot costs and explicit assumptions. If selected, present on the recorded call. Otherwise upload the PDF to this repository by Tuesday at 10:00 AM. Do not change the submitted code.
+The business phase follows on December 14–15. If selected, present the profitability pitch on the recorded call. Otherwise upload the pitch PDF by **Tuesday, December 15 at 10:00 a.m. Pacific (18:00 UTC)**. The code revision entered in the form is the one judged. [Official rules](https://alwaystrue.io/terms-hackathon)

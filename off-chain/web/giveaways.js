@@ -39,7 +39,7 @@ export function giveawayCard(p, { esc, icon, coverPhoto, saved }) {
     id = p.id ?? p.hash;
   return (
     '<article><div class="cover">' +
-    coverPhoto(t.category) +
+    coverPhoto(t) +
     '<span class="badge">Preprod giveaway</span><button class="save" data-save="' +
     id +
     '" aria-label="Save ' +
