@@ -180,8 +180,8 @@ main :is(h1,h2,h3)[tabindex="-1"]:focus {outline:none}
 .process-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,54px);margin:0;padding:0;list-style:none}
 .process-steps li {padding:21px 4px 4px 0;border-top:1px solid #dbbcf046}
 .step-icon {display:inline-grid;width:37px;height:37px;place-items:center;margin-bottom:16px;border:1px solid #805b9d65;background:#24172e;border-radius:11px;color:#d7b2f7}
-.process-steps h3,.guide-bottom h3 {margin:0 0 8px;font-size:20px;letter-spacing:-.035em}
-.process-steps p,.chain-note p,.guide-bottom p,.example-caption p {line-height:1.6;font-size:15px;color:var(--muted)}
+.process-steps h3,.guide-questions h3 {margin:0 0 8px;font-size:20px;letter-spacing:-.035em}
+.process-steps p,.chain-note p,.guide-questions p,.example-caption p {line-height:1.6;font-size:15px;color:var(--muted)}
 .chain-note {display:flex;gap:16px;align-items:center;margin:30px 0 0;padding:21px 24px;background:#1c1423;border-left:2px solid #9d71c6;border-radius:0 13px 13px 0}
 .chain-symbol {font-size:30px;color:var(--accent)}
 .chain-note h3 {font-size:18px;margin:0 0 4px}
@@ -190,11 +190,9 @@ main :is(h1,h2,h3)[tabindex="-1"]:focus {outline:none}
 .example-caption h3 {font-size:clamp(28px,3.2vw,43px);line-height:1.08;margin:12px 0}
 .example-panel .time-choice {margin-top:0}
 #sample-result p {margin-top:7px;color:var(--muted);font-size:14px}
-.guide-bottom {display:grid;grid-template-columns:1.25fr .75fr;gap:clamp(24px,6vw,100px)}
 .guide-questions details {margin:0;padding:14px 0;border-bottom:1px solid var(--line)}
 .guide-questions summary {color:#e7dcea}
-.guide-questions p,.guide-next p {margin:9px 0 5px}
-.guide-next .section-link {display:flex;width:fit-content;color:var(--accent)}
+.guide-questions p {max-width:75ch;margin:9px 0 5px}
 #catalog {margin:clamp(36px,5.6vw,78px) 0 0}
 .catalog-head {display:flex;align-items:center;justify-content:space-between;gap:20px}
 #catalog-intro {margin:12px 0 0;color:var(--muted);font-size:clamp(15px,1.4vw,18px)}
@@ -219,6 +217,10 @@ main :is(h1,h2,h3)[tabindex="-1"]:focus {outline:none}
 .grid .cover::after {background:linear-gradient(180deg,#23123630,transparent 70%)}
 .grid .badge,.grid .save {background:#1e1526c9;border-color:#fff3}
 .grid .info {padding:21px}
+.template-card,.template-card .info {display:flex;flex-direction:column}
+.template-card .info {flex:1}
+.template-card .info p:last-of-type {margin-bottom:16px}
+.template-card .foot {position:relative;justify-content:flex-start;margin-top:auto}
 .grid .info h3 {font-size:22px;font-weight:610}
 .grid .info strong {font-size:15px;font-weight:600}
 .grid-heading {margin:26px 0 0;font-size:26px;letter-spacing:-.04em}
@@ -258,7 +260,7 @@ footer {margin-top:clamp(50px,7vw,95px);padding:23px 0;color:#bcacc9}
   .process-steps {grid-template-columns:1fr;gap:12px}
   .process-steps li {display:flex;align-items:flex-start;gap:15px;padding-top:17px}
   .step-icon {flex-shrink:0;margin:0}
-  .example-panel,.guide-bottom {grid-template-columns:1fr}
+  .example-panel {grid-template-columns:1fr}
   .catalog-head {flex-wrap:wrap;gap:14px}
   .catalog-tools .sort select {position:static;opacity:1;width:auto}
   .grid .featured-pledge {display:block}

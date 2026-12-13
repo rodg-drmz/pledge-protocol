@@ -40,9 +40,7 @@ export function giveawayCard(p, { esc, icon, coverPhoto, saved }) {
   return (
     '<article><div class="cover">' +
     coverPhoto(t.category) +
-    '<span class="badge">' +
-    (p.template ? "Template" : "Preprod giveaway") +
-    '</span><button class="save" data-save="' +
+    '<span class="badge">Preprod giveaway</span><button class="save" data-save="' +
     id +
     '" aria-label="Save ' +
     esc(t.title) +
@@ -62,7 +60,7 @@ export function giveawayCard(p, { esc, icon, coverPhoto, saved }) {
     '</p><div class="view-sessions"><button class="invite-action" data-open="' +
     id +
     '">' +
-    (p.template ? "Host a giveaway" : phaseNames[p.phase]) +
+    phaseNames[p.phase] +
     " " +
     icon("arrow") +
     "</button></div></div></article>"

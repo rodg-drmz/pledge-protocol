@@ -194,20 +194,26 @@ function exampleReferences(p,label) {
 }
 
 function card(p,featured=false,references="") {
-  if(isGiveaway(p))return giveawayCard(p,{esc,icon,coverPhoto,saved})
+  const giveaway=isGiveaway(p)
+  if(giveaway && !p.template)return giveawayCard(p,{esc,icon,coverPhoto,saved})
   const {title, category, place, price, early, late}=p.terms
-  const dateText=isMeetup(p)?(p.template?"Choose one Meetup date":stamp(early)):p.template?"Choose two session times":day(early)+(day(early)===day(late)?"":" / "+day(late))
+  let schedule
+  if(giveaway) schedule="Which box would you fund?"
+  else if(isMeetup(p)) schedule=p.template?"Choose one Meetup date":stamp(early)
+  else if(p.template) schedule="Choose two session times"
+  else schedule=day(early)===day(late)?day(early):day(early)+" / "+day(late)
   const id=p.id??p.hash
   const hasDeposit=!p.template && !isMeetup(p) && connected && p.seats.some(s=>s.owner===connected.addr.slice(2,58))
   const viewLabel=isMeetup(p)?"View Meetup":p.expired && hasDeposit?"Recover my deposit":p.expired?"View result & recovery":"View sessions"
   const receipt=isMeetup(p) && ["confirmed","cancelled","returned"].includes(p.phase) && /^[0-9a-f]{64}$/.test(p.receipt??"")?
     `<a class="text-link receipt-link" href="https://preprod.cardanoscan.io/transaction/${p.receipt}" target="_blank" rel="noopener noreferrer">${p.phase==="confirmed"?"View payout":"View refund"} ↗</a>`:""
-  return `<article class="${featured?"featured-pledge":""}">
+  return `<article class="${p.template?"template-card":featured?"featured-pledge":""}">
     <div class="cover">${coverPhoto(category)}<span class="badge">${p.template?"Template":isMeetup(p)?"Single date":p.partySeats?"Two dates":"Previous pilot"} · ${esc(category)}</span>
       <button class="save" data-save="${id}" aria-label="${saved.has(id)?"Unsave":"Save"} ${esc(title)}" aria-pressed="${saved.has(id)}">${icon("bookmark")}</button></div>
-    <div class="info"><div class="row"><h3><button data-open="${id}">${esc(p.label??title)}</button></h3><strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong></div>
-    <p>${icon("pin")}${esc(place)}</p><p>${icon("calendar")}${dateText}</p>
-    ${p.template?'<div class="foot">'+icon("group")+'Host this activity'+icon("arrow")+'</div>':progressRows(p)+`<div class="view-sessions"><button class="invite-action" data-open="${id}">${viewLabel} ${icon("arrow")}</button>${receipt}</div>`}
+    <div class="info"><div class="row"><h3><button data-open="${id}">${esc(p.label??title)}</button></h3>${giveaway?"":`<strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong>`}</div>
+    <p>${icon("pin")}${esc(place)}</p><p>${icon(giveaway?"group":"calendar")}${schedule}</p>
+    ${giveaway?`<p>${esc(p.terms.boxA)} or ${esc(p.terms.boxB)}</p>`:""}
+    ${p.template?`<button type="button" class="foot" data-open="${id}">${icon("group")}Host this activity${icon("arrow")}</button>`:progressRows(p)+`<div class="view-sessions"><button class="invite-action" data-open="${id}">${viewLabel} ${icon("arrow")}</button>${receipt}</div>`}
     ${references}</div></article>`
 }
 function render() {
