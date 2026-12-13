@@ -42,11 +42,6 @@
 </ol>
 <div class="chain-note"><span class="chain-symbol" aria-hidden="true">◇</span><div><h3>Why one deposit can back either time</h3><p>For flexible-date plans, Cardano’s eUTXO model records each deposit as a separate output. Its spending rules tie it to the sessions you chose. If the early group uses your deposit, the late group needs someone else’s to fill that seat. Both sessions can go ahead when each has its own full group.</p></div></div>
 <div id="guide">
-<section id="preprod-outcomes" aria-labelledby="outcome-title" hidden>
-<h2 id="outcome-title">See what happened on Preprod</h2>
-<div id="outcome-list" class="grid"></div>
-<div id="tester-references"></div>
-</section>
 <section class="practice" id="examples" aria-labelledby="practice-title">
 <h2 id="practice-title" tabindex="-1">Try a pledge</h2>
 <p>Try matching a group, paying a host, or claiming a deposit back. All three examples use simulated funds and work without a wallet.</p>
@@ -58,7 +53,11 @@
 <div class="example-panel"><div class="example-caption"><span class="example-type" id="example-context"></span><h3 id="example-title"></h3><p id="example-description"></p></div>
 <div id="inline-example"></div></div>
 </section>
-<p class="protection-link"><a class="text-link" href="/pledge/protection">How your pledge is protected ↗</a></p>
+<section id="preprod-outcomes" aria-labelledby="outcome-title" hidden>
+<h2 id="outcome-title">See what happened on Preprod</h2>
+<div id="outcome-list" class="grid"></div>
+<div id="tester-references"></div>
+</section>
 <div class="guide-bottom"><section class="guide-questions" aria-labelledby="questions-title"><h3 id="questions-title">Before you commit</h3>
 <details><summary>How does a single-date Meetup work?</summary><p>Reserve seats or sponsor the event. The host chooses an attendance minimum or a funding goal and can accept up to 30 seats. After registration closes, the host can confirm a qualifying Meetup before the confirmation deadline. Cancelling before payout returns all contributions in one transaction. If the goal is missed or confirmation expires, any funded wallet can trigger the returns.</p></details>
 <details><summary>What if I can’t go?</summary><p>Your deposit stays committed until a session uses it or bookings close. After the deadline, open My pledges with the wallet you used and review the amount available to recover. On new pledges, hosts can claim their own unused deposit and remaining session reserves together. Pledge charges no fee on recovery. Cardano network fees apply.</p></details>

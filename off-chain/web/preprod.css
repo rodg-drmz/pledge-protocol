@@ -335,7 +335,6 @@ footer {margin-top:clamp(50px,7vw,95px);padding:23px 0;color:#bcacc9}
 .time-options input:disabled + span {opacity:.45}
 
 body[data-page="protection"] :is(#hero,#process,#catalog) {display:none}
-.protection-link {margin:2rem 0}
 #protection {
   --proof-gap: clamp(28px, 5vw, 72px);
   margin-top: clamp(32px, 5.6vw, 78px);
@@ -458,7 +457,7 @@ dialog [hidden] {display:none!important}
 #fund-kind,#fund-state {color:var(--muted);font-size:.9rem}
 #fund-state:empty {display:none}
 
-#preprod-outcomes {margin-top:clamp(38px,5vw,68px)}
+#preprod-outcomes {margin-block:clamp(38px,5vw,68px)}
 #outcome-title {margin:0 0 20px;font:600 clamp(29px,3vw,42px)/1.12 "Source Serif 4",Georgia,serif;letter-spacing:-.04em}
 #results>.grid-heading:first-child {margin-top:0}
 #invite-qr {width:min(540px,calc(100vw - 24px));max-height:90dvh;text-align:center}
