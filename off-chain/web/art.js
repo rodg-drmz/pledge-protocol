@@ -1,3 +1,4 @@
+import {categories as activityCategories} from "../src/plans.ts"
 // Original vector scenes. Seeded details stay in place across renders.
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join("")
 const rand=i=>Math.abs(Math.sin(i*345.32+53)*852.46)%1
@@ -118,5 +119,5 @@ const icons = {
   Food:"M3 3v6q4 5 8 0V3M7 3v18M20 21V3q-5 3-5 11h5",
   Learning:"M2 9l10-5 10 5-10 5ZM6 11v6q6 5 12 0v-6m4-2v7"
 }
-export const icon = k => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
-export const categories=Object.keys(icons).slice(-7)
+export const icon = k => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${k==="Networking"?icons.group:icons[k]}"/></svg>`
+export const categories=["All",...activityCategories]

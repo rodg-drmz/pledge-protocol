@@ -198,9 +198,11 @@ main :is(h1,h2,h3)[tabindex="-1"]:focus {outline:none}
 #catalog {margin:clamp(36px,5.6vw,78px) 0 0}
 .catalog-head {display:flex;align-items:center;justify-content:space-between;gap:20px}
 #catalog-intro {margin:12px 0 0;color:var(--muted);font-size:clamp(15px,1.4vw,18px)}
-.catalog-nav {order:0;display:flex;align-items:stretch;width:auto;height:auto;gap:25px;margin:28px 0 0;border-bottom:1px solid var(--line)}
-.catalog-nav a {display:grid;place-items:center;min-height:46px;border-bottom:2px solid transparent;color:#bcaec8;font-size:14px}
-.catalog-nav a[aria-current=page] {color:#ead7ff;border-color:#c89af1}
+.catalog-nav {display:inline-grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,23rem);height:auto;gap:3px;padding:3px;margin:24px 0 0;border:1px solid var(--line);border-radius:13px;background:#171220}
+.catalog-nav a {display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:4px;color:var(--muted);border-radius:10px;font-size:14px;white-space:nowrap}
+.catalog-nav a:hover {color:white;background:#2a2033}
+.catalog-nav a[aria-current=page] {color:white;background:#443052}
+.catalog-nav [data-saved-count]:not(:empty) {font-size:11px;padding:0 5px;border-radius:6px;background:#bba0d126}
 .catalog-tools {display:flex;align-items:center;justify-content:space-between;gap:14px;margin:23px 0 16px}
 .catalog-tools .search {width:min(395px,77%);margin:0}
 .catalog-tools :is(.search,.sort),#chips button {border-color:#b996d52d;background:#1b1522}
@@ -212,7 +214,8 @@ main :is(h1,h2,h3)[tabindex="-1"]:focus {outline:none}
 .grid {gap:22px;margin-top:24px}
 .grid article {border-radius:19px;border-color:#d5b5ff29;background:#1a141f}
 .grid article:hover,.grid article:focus-within {border-color:#997aaa;transform:translateY(-2px)}
-.grid .cover {aspect-ratio:1.95}
+.grid .cover {aspect-ratio:1.95;z-index:1;pointer-events:none}
+.grid .cover .save {pointer-events:auto}
 .grid .cover::after {background:linear-gradient(180deg,#23123630,transparent 70%)}
 .grid .badge,.grid .save {background:#1e1526c9;border-color:#fff3}
 .grid .info {padding:21px}
@@ -502,3 +505,5 @@ dialog [hidden] {display:none!important}
 .review-actions {display:flex;align-items:center;justify-content:flex-end;gap:18px;margin-top:18px}
 
 #review .review-actions button {width:auto;min-height:44px;margin:0}
+
+.grid .save[aria-pressed=true] {background:#694795;border-color:#d1b3ee}

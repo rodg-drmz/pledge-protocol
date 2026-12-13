@@ -1,6 +1,7 @@
 import {isMeetup} from "./meetups.js"
 
 export const testerMeetup="c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2"
+export const hopnonymousMeetup="4ee4feb496e999d6a8de43404fc349f11589bd536b8ce305d57ec67e127ff9ac"
 const northPark="de6a076cd7ff8ce9826875cfb6e413e9c184f4110217ade1d5c1a5cb58b4cf27"
 
 export function acceptsContribution(p,now=Date.now()) {
@@ -28,4 +29,20 @@ export function preprodOutcomes(meetups) {
     if (p.phase==="returnable") return !!p.stateRef && p.entries.length>0
     return ["confirmed","cancelled","returned"].includes(p.phase) && /^[0-9a-f]{64}$/.test(p.receipt??"")
   })
+}
+
+// Guests can finish their part before the other session closes.
+export function walletCollectionGroup(p,wallet) {
+  const key=wallet?.addr.slice(2,58)
+  if (!key || p.template) return
+  const host=p.hostKey===key || p.venue===wallet.bech32
+  if (isMeetup(p)) {
+    if (!host && !p.entries.some(e=>e.address===wallet.bech32)) return
+    if (["confirmed","cancelled","returned"].includes(p.phase)) return "past"
+    return p.phase==="returnable"?"recovery":"active"
+  }
+  const deposit=p.seats.some(s=>s.owner===key)
+  const pending=deposit || (host && p.slots.some(s=>s.open))
+  if (pending) return p.expired?"recovery":"active"
+  if (host || p.pastSeats?.some(s=>s.owner===key)) return "past"
 }

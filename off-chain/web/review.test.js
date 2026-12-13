@@ -43,7 +43,7 @@ describe("Guest transaction review",()=>{
     }
   })
   it("keeps one pledge action for seats and sponsorship and supports a full Meetup",()=>{
-    const event={terms:{...terms,target:2,capacity:4,threshold:"attendance"},phase:"open",seats:1,sponsors:0,entries:[],gross:10000000}
+    const event={venue:"addr_test1host",hostKey:"host",terms:{...terms,target:2,capacity:4,threshold:"attendance"},phase:"open",seats:1,sponsors:0,entries:[],gross:10000000}
     const render=p=>meetupDetails(p,undefined,{esc:String,stamp,inviteControls:()=>"<button>Share invite</button>"})
     const html=render(event)
     expect(html.match(/Review and Pledge/g)).toHaveLength(1)

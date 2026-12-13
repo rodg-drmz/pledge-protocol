@@ -2,7 +2,7 @@ import {meetupCurrency} from "../src/meetup-currency.ts"
 import {meetupScheduleIssue} from "../src/meetup-schedule.ts"
 export const meetupTemplate = {
   id:"template-meetup", template:true,
-  terms:{kind:"meetup",category:"Learning",title:"San Diego Meetup",place:"San Diego",price:10,capacity:30,threshold:"attendance",target:20}
+  terms:{kind:"meetup",category:"Networking",title:"San Diego Meetup",place:"San Diego",price:10,capacity:30,threshold:"attendance",target:20}
 }
 export const isMeetup = p => p?.terms?.kind==="meetup"
 const phases={confirmable:"Ready for host confirmation",returnable:"Awaiting refunds",
@@ -23,7 +23,7 @@ export function meetupProgress(p) {
 export function meetupDetails(p,connected,{esc,stamp,inviteControls}) {
   const t=p.terms, currency=meetupCurrency(t), open=p.phase==="open"
   const remaining=t.capacity-p.seats, seatsOpen=open && remaining>0, sponsorOpen=open && p.sponsors<10
-  const host=connected?.addr.slice(2,58)===p.hostKey
+  const host=!!connected && connected.addr.slice(2,58)===p.hostKey
   const entries=p.entries.filter(e=>e.address===connected?.bech32)
   const closed=["cancelled","returned","confirmed"].includes(p.phase)
   const seats=n=>n+" "+(n===1?"seat":"seats")
@@ -51,7 +51,9 @@ export function meetupDetails(p,connected,{esc,stamp,inviteControls}) {
     ${p.phase==="returnable"?'<button class="primary" data-action="meetupReturn">Review everyone’s refunds</button>':""}
     <details class="pledge-terms"><summary>Event details &amp; refunds</summary>
       <dl><dt>Goal</dt><dd>${goal}</dd><dt>Pledged</dt><dd>${seats(p.seats)} of ${t.capacity} · ${p.gross/1e6} ${currency}</dd>
-      <dt>Registration closes</dt><dd>${stamp(t.closes)}</dd><dt>Host confirms by</dt><dd>${stamp(t.confirmBy)}</dd></dl>
+      <dt>Registration closes</dt><dd>${stamp(t.closes)}</dd><dt>Host confirms by</dt><dd>${stamp(t.confirmBy)}</dd>
+      <dt>Host wallet</dt><dd title="${esc(p.venue)}">${esc(p.venue.slice(0,14))}…${esc(p.venue.slice(-8))}</dd></dl>
+      ${!host && p.stateRef?"<p>The wallet that launched this Meetup can cancel and refund everyone before payout.</p>":""}
       <p>${refund}</p>${currency!=="tADA"?'<p>Each contribution includes 2 refundable tADA.</p>':""}
       ${["tUSDM","tUSDCx"].includes(currency)?`<p>This event accepts issuer ${currency}.</p>`:""}
       ${closed && /^[a-f0-9]{64}$/.test(p.receipt??"")?`<p><a class="text-link" href="https://preprod.cardanoscan.io/transaction/${p.receipt}" target="_blank" rel="noopener noreferrer">View ${p.phase==="confirmed"?"payout":"refund"} receipt ↗</a></p>`:""}

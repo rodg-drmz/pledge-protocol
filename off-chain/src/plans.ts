@@ -2,7 +2,7 @@
 import { defaultCapacity, validCapacity, matchSessions, type Offer, type Session } from "./match.js";
 
 const slots: Session[] = ["early","late"];
-export const categories = ["Sports","Outdoors","Art","Music","Food","Learning"];
+export const categories = ["Sports","Outdoors","Art","Music","Food","Learning","Networking"];
 type Terms = {
   title:string; place:string; category:string; price:number;
   early:number; late:number; closes:number; capacity?:number;

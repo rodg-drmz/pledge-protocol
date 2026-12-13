@@ -12,7 +12,7 @@ import pasta from "./images/pasta.webp"
 import coding from "./images/coding.webp"
 import {scene} from "./art.js"
 
-const images = new Map(Object.entries({Sports: pickleball, Outdoors: sailing, Art: pottery, Music: music, Food: pasta, Learning: coding}))
+const images = new Map(Object.entries({Sports: pickleball, Outdoors: sailing, Art: pottery, Music: music, Food: pasta, Learning: coding, Networking: coding}))
 const decoded = new Map()
 let fallbackId = 0
 

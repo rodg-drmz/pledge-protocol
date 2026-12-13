@@ -3,7 +3,7 @@ import {defaultCapacity} from "./match.js";
 import type {Pilot} from "./preprod.js";
 
 export const categoryImages:Record<string,string>={
-  Sports:"pickleball",Outdoors:"sunset-sailing",Art:"pottery",Music:"music",Food:"pasta",Learning:"coding",
+  Sports:"pickleball",Outdoors:"sunset-sailing",Art:"pottery",Music:"music",Food:"pasta",Learning:"coding",Networking:"coding",
 };
 const escape=(value:string)=>value.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 type Invite=NonNullable<ReturnType<Pilot["inviteTerms"]>>;

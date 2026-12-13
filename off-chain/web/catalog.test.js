@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest"
-import {acceptsContribution,featuredOrder,preprodOutcomes} from "./catalog.js"
+import {acceptsContribution,featuredOrder,preprodOutcomes,walletCollectionGroup} from "./catalog.js"
 
 const terms={kind:"meetup",capacity:30,target:20,currency:"Demo tUSDM",closes:200}
 const meetup={terms,phase:"open",seats:30,sponsors:9}
@@ -36,5 +36,26 @@ describe("Preprod outcomes",()=>{
     expect(preprodOutcomes([{...state,phase:"returned"}])).toEqual([])
     const returned={...state,phase:"returned",receipt:"a".repeat(64)}
     expect(preprodOutcomes([returned])).toEqual([returned])
+  })
+})
+
+describe("My Pledges",()=>{
+  const key="aa".repeat(28),wallet={addr:"00"+key+"bb".repeat(28),bech32:"guest"}
+  const single={...meetup,entries:[{address:"guest",seats:0}],venue:"other"}
+  it("keeps an active sponsor and a pending refund ahead of closed Meetups",()=>{
+    expect(walletCollectionGroup(single,wallet)).toBe("active")
+    expect(walletCollectionGroup({...single,phase:"returnable"},wallet)).toBe("recovery")
+    for(const phase of ["confirmed","cancelled","returned"])
+      expect(walletCollectionGroup({...single,phase},wallet)).toBe("past")
+  })
+  it("uses the wallet's remaining seats and host reserves on two-date events",()=>{
+    const p={slots:[{open:true}],seats:[],pastSeats:[{owner:key}],expired:true}
+    expect(walletCollectionGroup(p,wallet)).toBe("past")
+    expect(walletCollectionGroup({...p,seats:[{owner:key}]},wallet)).toBe("recovery")
+    expect(walletCollectionGroup({...p,hostKey:key},wallet)).toBe("recovery")
+    expect(walletCollectionGroup({...p,hostKey:key,slots:[{open:false}]},wallet)).toBe("past")
+    expect(walletCollectionGroup({...p,expired:false,seats:[{owner:key}]},wallet)).toBe("active")
+    expect(walletCollectionGroup({...p,pastSeats:[]},wallet)).toBeUndefined()
+    expect(walletCollectionGroup(p,undefined)).toBeUndefined()
   })
 })

@@ -4,7 +4,7 @@ import {meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency
 import {meetupTemplate,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
 import {defaultCapacity, minCapacity, maxCapacity} from "../src/match.ts"
 import {sessionPayout} from "../src/plans.ts"
-import {testerMeetup,acceptsContribution,featuredOrder,preprodOutcomes} from "./catalog.js"
+import {testerMeetup,hopnonymousMeetup,walletCollectionGroup,acceptsContribution,featuredOrder,preprodOutcomes} from "./catalog.js"
 import {drawInviteQr,invitePoster} from "./invite-qr.js"
 import {setupFaucet} from "./faucet.js"
 import {initExamples, selectExample} from "./examples.js"
@@ -44,8 +44,14 @@ function rememberWallet(key) {
 }
 const restartNotice="The local Pledge server needs a restart to review 1% pledges. Restart it with ./pledge web, then choose Review reserves again here."
 let networkState="Checking Demeter…", filter="All", providers=[], waiting, stopPolling=0, statusTimer
-const saved = new Set()
-try { for (const id of JSON.parse(readPledgeItem(localStorage,"preprod:saved") || "[]")) saved.add(id) } catch {}
+const savedKey="pledge:preprod:saved"
+function readBookmarks() {
+  try {
+    const ids=JSON.parse(readPledgeItem(localStorage,"preprod:saved") || "[]")
+    return new Set(Array.isArray(ids)?ids.filter(id=>typeof id==="string"):[])
+  } catch { return new Set() }
+}
+let saved=readBookmarks()
 
 function show(id) {
   const dialog = document.getElementById(id)
@@ -85,7 +91,6 @@ async function call(data) {
 
 const activities = () => [...(ledger?.plans??[]), ...(ledger?.meetups??[])]
 const templatesAndPlans = () => [...activities().map(p=>({...p,id:p.hash})), ...templates]
-const userOwns = p => connected && !p.template && (p.venue===connected.bech32 || (isMeetup(p)?p.entries.some(e=>e.address===connected.bech32):[...p.seats,...(p.pastSeats||[])].some(s=>s.owner===connected.addr.slice(2,58))))
 const isPlanLink = hash => /^#(?:invite|relaunch)\//.test(hash)
 const tab = () => document.body.dataset.page==="protection"?"protection":isPlanLink(location.hash)?"discover":
   ({"#how":"how","#discover":"discover","#mine":"mine","#saved":"saved"}[location.hash] || "how")
@@ -97,9 +102,7 @@ const choiceLabel = {early:"Early only",late:"Late only",either:"Either time"}
 const choiceOf = choices => choices.length===2 ? "either" : choices[0]
 
 export function livePlan(plans=activities()) {
-  const open=plans.filter(p=>acceptsContribution(p) && (!isMeetup(p) || p.seats<p.terms.capacity))
-  const [flexible,single]=featuredOrder(plans)
-  return open.find(p=>p.hash===flexible) || open.find(p=>p.hash===single) || open[0]
+  return plans.find(p=>p.hash===hopnonymousMeetup)
 }
 
 function coverPhoto(category) {
@@ -108,11 +111,11 @@ function coverPhoto(category) {
 
 function updateSpotlight() {
   const plan=livePlan()
-  const {title,place,category,price}=plan?.terms || presets[1].terms
-  const seats=plan ? progressRows(plan) : '<p class="example-rule">Both boats need one more guest. See what happens when one person can sail at either time.</p>'
-  const action=plan ? `<button class="spotlight-link" data-open="${plan.hash}">View pledge ${icon("arrow")}</button>` : '<a class="spotlight-link" href="#sailing-example">Try the example ↓</a>'
+  const {title,place,category,price}=plan?.terms || {title:"DRMZ Meetup",place:"Hopnonymous",category:"Learning",price:10}
+  const seats=plan ? progressRows(plan) : '<p class="example-rule">A single-date Meetup with a 20-seat minimum and room for 30.</p>'
+  const action=plan ? `<button class="spotlight-link" data-open="${plan.hash}">View pledge ${icon("arrow")}</button>` : `<a class="spotlight-link" href="/pledge/invite/${hopnonymousMeetup}">View pledge ${icon("arrow")}</a>`
   $("#spotlight").innerHTML=`<div class="invite-frame"><div class="invite-image">${coverPhoto(category)}
-    <span class="window-label">${plan?"Open on Preprod":"Wallet-free example"}</span><div class="invite-caption">
+    <span class="window-label">${plan && acceptsContribution(plan)?"Open on Preprod":"Preprod Meetup"}</span><div class="invite-caption">
     <span>${icon("pin")}${esc(place)}</span><h2>${esc(title)}</h2></div></div>
     <div class="invite-body">${seats}<div class="invite-bottom"><span><b>${price} ${meetupCurrency(plan?.terms)}</b> / seat</span>${action}</div></div></div>`
 }
@@ -199,7 +202,7 @@ function card(p,featured=false,references="") {
     `<a class="text-link receipt-link" href="https://preprod.cardanoscan.io/transaction/${p.receipt}" target="_blank" rel="noopener noreferrer">${p.phase==="confirmed"?"View payout":"View refund"} ↗</a>`:""
   return `<article class="${featured?"featured-pledge":""}">
     <div class="cover">${coverPhoto(category)}<span class="badge">${p.template?"Template":isMeetup(p)?"Single date":p.partySeats?"Two dates":"Previous pilot"} · ${esc(category)}</span>
-      <button class="save" data-save="${id}" aria-label="Save ${esc(title)}" aria-pressed="${saved.has(id)}">${icon("bookmark")}</button></div>
+      <button class="save" data-save="${id}" aria-label="${saved.has(id)?"Unsave":"Save"} ${esc(title)}" aria-pressed="${saved.has(id)}">${icon("bookmark")}</button></div>
     <div class="info"><div class="row"><h3><button data-open="${id}">${esc(p.label??title)}</button></h3><strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong></div>
     <p>${icon("pin")}${esc(place)}</p><p>${icon("calendar")}${dateText}</p>
     ${p.template?'<div class="foot">'+icon("group")+'Host this activity'+icon("arrow")+'</div>':progressRows(p)+`<div class="view-sessions"><button class="invite-action" data-open="${id}">${viewLabel} ${icon("arrow")}</button>${receipt}</div>`}
@@ -229,10 +232,11 @@ function render() {
   const browsing=view==="discover"
   $("#heading").textContent=titles[view]
   $("#catalog-intro").textContent=browsing?"Join an open plan or start one from a template.":
-    view==="mine"?"Your hosted activities and the seats you’ve pledged for.":"Activities you’ve bookmarked on this device."
+    view==="mine"?"Events you host, attend or sponsor.":"Activities you’ve bookmarked on this device."
+  $("[data-saved-count]").textContent=saved.size || ""
   $("#chips").innerHTML=categories.map(c=>`<button data-filter="${c}" aria-pressed="${filter===c}">${icon(c)}${c}</button>`).join("")
   const list=templatesAndPlans().filter(p=>
-    (browsing ? p.template || acceptsContribution(p) : view==="saved"?saved.has(p.id):userOwns(p)) &&
+    (browsing ? p.template || acceptsContribution(p) : view==="saved"?saved.has(p.id):walletCollectionGroup(p,connected)) &&
     (filter==="All" || filter===p.terms.category) && (p.terms.title+" "+p.terms.place).toLowerCase().includes(q)
   )
   const featured=featuredOrder(activities())
@@ -243,6 +247,14 @@ function render() {
     view==="saved"?"Use the bookmark on a pledge to save it here.":connected?"Your hosted pledges and active deposits will appear here.":
     '<button data-action="wallet">Connect your wallet</button> to see your pledges.'
   const published=list.filter(p=>!p.template), templates=list.filter(p=>p.template)
+  if(view==="mine") {
+    const sections=[["active","Active pledges"],["recovery","Awaiting refunds"],["past","Past pledges"]]
+    $("#results").innerHTML=sections.map(([group,label])=>{
+      const rows=published.filter(p=>walletCollectionGroup(p,connected)===group)
+      return rows.length?`<h2 class="grid-heading">${label}</h2>`+rows.map(p=>card(p)).join(""):""
+    }).join("") || `<div class="empty">${empty}</div>`
+    return
+  }
   const hostHeading=browsing && templates.length?'<h2 class="grid-heading">Host from a template</h2>':""
   const openHeading=browsing?'<h2 class="grid-heading">Open for pledges</h2>':""
   const noOpen=!ledger || ledger.sharedUnavailable ? (networkState.startsWith("Checking")?"Checking open pledges…":"Live availability is unavailable. Refresh to try again.") :
@@ -836,6 +848,7 @@ function start() {
   })
   window.addEventListener("storage",event=>{
     if (event.key===walletChoiceKey || event.key===null) syncWalletChoice()
+    if (event.key===savedKey || event.key===null) { saved=readBookmarks(); render() }
   })
   window.addEventListener("pageshow",syncWalletChoice)
   window.addEventListener("focus",()=>{
@@ -879,10 +892,13 @@ function start() {
     if (save) {
       if (saved.has(save)) saved.delete(save)
       else saved.add(save)
-      try { localStorage.setItem("pledge:preprod:saved",JSON.stringify([...saved])) } catch {}
+      let feedback=saved.has(save)?"Added to Saved.":"Removed from Saved."
+      try { localStorage.setItem(savedKey,JSON.stringify([...saved])) } catch { feedback+=" Browser storage is unavailable on this device." }
       const grid=b.closest(".grid")
       render()
-      grid?.querySelector('[data-save="'+save+'"]')?.focus({preventScroll:true})
+      const next=grid?.querySelector('[data-save="'+save+'"]') ?? grid?.querySelector("[data-save]") ?? $(".catalog-nav [aria-current]")
+      next?.focus({preventScroll:true})
+      message(feedback)
       return
     }
     if (category) { filter=category; render(); return }

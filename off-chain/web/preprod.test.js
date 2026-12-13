@@ -5,15 +5,14 @@ import {sessionPayout} from "../src/plans.ts"
 import {livePlan,recoveryPanel,sessionProgress} from "./preprod-app.js"
 import {readPledgeItem} from "./wallet.js"
 
-describe("Public tester invite",()=>{
-  it("features the funded Meetup only while a guest can reserve a seat",()=>{
-    const terms={kind:"meetup",capacity:30,closes:Date.now()+60000}
-    const tester={hash:"c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2",terms,phase:"open",seats:0}
-    const other={...tester,hash:"other"}
-    expect(livePlan([other,tester])).toBe(tester)
-    expect(livePlan([other,{...tester,seats:30}])).toBe(other)
-    expect(livePlan([{...tester,phase:"cancelled"}])).toBeUndefined()
-    expect(livePlan([{...tester,terms:{...terms,closes:0}}])).toBeUndefined()
+describe("Landing page Meetup",()=>{
+  it("keeps Hopnonymous featured throughout its lifecycle",()=>{
+    const meetup={hash:"4ee4feb496e999d6a8de43404fc349f11589bd536b8ce305d57ec67e127ff9ac",phase:"open"}
+    const other={hash:"c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2",phase:"open"}
+    expect(livePlan([other,meetup])).toBe(meetup)
+    const closed={...meetup,phase:"returned"}
+    expect(livePlan([other,closed])).toBe(closed)
+    expect(livePlan([other])).toBeUndefined()
   })
 })
 
