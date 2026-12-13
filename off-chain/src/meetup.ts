@@ -48,17 +48,17 @@ function validateTerms(t:MeetupTerms, now:number):MeetupTerms {
     threshold:t.threshold,target:t.target,early:t.early,closes:t.closes,confirmBy:t.confirmBy};
 }
 
-function markerScript(seed:Ref) {
+export function markerScript(seed:Ref, name=marker) {
   if (!bundledBlueprint) throw new Error("Missing blueprint.");
   return {version:LANGUAGE_VERSION,code:applyParamsToScript(findValidator(bundledBlueprint,"gift_card.mint"),
-    [builtinByteString(marker),outputReference(seed.txHash,seed.outputIndex)],"JSON")};
+    [builtinByteString(name),outputReference(seed.txHash,seed.outputIndex)],"JSON")};
 }
-function addressData(address:string) {
+export function addressData(address:string) {
   const a=deserializeAddress(address);
   return mPubKeyAddress(a.pubKeyHash,a.stakeCredentialHash||a.stakeScriptCredentialHash||undefined,!!a.stakeScriptCredentialHash);
 }
-type Node = {fields:Node[];list:Node[];bytes:string;int:bigint;constructor:number|bigint};
-function addressFromData(a:Node) {
+export type Node = {fields:Node[];list:Node[];bytes:string;int:bigint;constructor:number|bigint};
+export function addressFromData(a:Node) {
   const [payment,staking]=a.fields;
   const stake=staking.fields[0]?.fields[0];
   return serializeAddressObj(pubKeyAddress(payment.fields[0].bytes,stake?.fields[0].bytes,Number(stake?.constructor)===1),0);

@@ -15,10 +15,19 @@ function outputAmounts(o) {
 }
 
 export function transactionReview(data,plan,draft,stamp) {
-  const action=data.action, t=data.meetupTerms??data.terms??plan?.terms
+  const action=({flexCreate:"create",flexJoin:"join",flexRefund:"refund",flexSettle:"settle"}[data.action]??data.action), t=data.meetupTerms??data.terms??plan?.terms
   const rows=[["Network","Cardano Preprod"]]
   let title=titles[action], total, summary=draft.summary
-  if(action==="join" || action==="meetupJoin"){
+  if(action==="flexSponsor"){
+    const cur=meetupCurrency(t)
+    title="Sponsor either date"
+    rows.push(["Bookings close",stamp(t.closes)],["Seats reserved","None"],["Pledge fee on payout","1% from pledged funds"])
+    total=["You lock now",data.support+" "+cur+(cur!=="tADA"?" + 2 tADA":"")]
+    summary="The first full session to pay out receives your sponsorship. After bookings close, unused support can be returned to your wallet."+(cur!=="tADA"?" Your 2 tADA comes back on payout or refund.":"")
+  }else if(action==="flexClose"){
+    title="Return reserves and unused support"
+    rows.push(["Host reserve",ada(draft.outputs.find(o=>o.label==="return").lovelace)],["Pledge fee","None"])
+  }else if(action==="join" || action==="meetupJoin"){
     const flexible=action==="join", sponsor=!flexible && data.quantity===0
     const currency=meetupCurrency(t), quantity=data.quantity
     const price=(sponsor?data.support:quantity*t.price)+" "+currency
@@ -39,7 +48,7 @@ export function transactionReview(data,plan,draft,stamp) {
         (currency!=="tADA"?" Your 2 tADA comes back on payout or refund.":"")
     }
     rows.push(["Pledge fee on payout","1% from pledged funds"])
-    total=["You lock now",price+(currency!=="tADA"?" + 2 tADA":"")]
+    total=["You lock now",price+(currency!=="tADA"?" + "+(flexible && data.together===false?2*quantity:2)+" tADA":"")]
   }else if(action==="create" || action==="meetupCreate"){
     const single=action==="meetupCreate"
     rows.push(["Seat price",t.price+" "+meetupCurrency(t)],["Capacity",t.capacity+(single?" seats":" seats per session")])
@@ -51,7 +60,7 @@ export function transactionReview(data,plan,draft,stamp) {
     const reserves=single?3000000n:6000000n
     total=["You lock now",ada(reserves+BigInt(balance?.lovelace??0))]
     summary=single?"Your 3 tADA reserve opens registration. You receive it back on confirmation or cancellation. Pledge earns 1% on a successful payout.":
-      "You lock 3 tADA for each session. A full session pays you and returns its reserve. After the deadline you can recover any unused reserve."
+      data.action==="flexCreate"?"One 6 tADA reserve backs both dates. Each payout returns 3 tADA. The first payout includes the sponsorships. Unused support and reserves can be returned after bookings close.":"You lock 3 tADA for each session. A full session pays you and returns its reserve. After the deadline you can recover any unused reserve."
   }else if(action==="refund"){
     const recovery=draft.outputs.find(o=>o.label==="return")
     if(recovery)total=["Returned to your wallet",outputAmounts(recovery)]

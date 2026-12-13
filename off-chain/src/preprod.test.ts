@@ -66,6 +66,70 @@ function testLedger(dir:string){
 }
 afterEach(()=>{vi.unstubAllGlobals();vi.useRealTimers()});
 describe("Preprod interface",()=>{
+  it.runIf(hasBundledBlueprint()).each(["tADA","Demo tUSDM"] as const)("settles the first sponsored date once, preserves the second, and refunds unused support in %s",async currency=>{
+    const dir=mkdtempSync(join(tmpdir(),"pledge-flexible-"));
+    try{
+      const {app,payer,rows}=testLedger(dir);
+      const units=currency==="tADA"?{} as Record<string,string>:{[tokenUnits[currency]]:"900000000"};
+      const setup=await payer(1),host=await payer(2),guest=await payer(3,units),sponsor=await payer(4,units);
+      await setup("setup");
+      if(currency==="tADA"){
+        await sponsor("fundFees",{feeContract:"flexible"});
+        await expect(sponsor("fundFees",{feeContract:"flexible"})).rejects.toThrow(/already exists/);
+      }
+      const closes=Date.now()+600000, terms={title:"Two-date Meetup",category:"Networking",place:"San Diego",price:10,currency,capacity:2,early:closes+600000,late:closes+1200000,closes};
+      const parent=await host("flexCreate",{terms});
+      await sponsor("flexSponsor",{parent,support:7});
+      await guest("flexJoin",{parent,quantity:2,together:true,choices:["early","late"]});
+      await guest("flexJoin",{parent,quantity:2,together:false,choices:["late"]});
+      const status=async(hash:string)=>(await app.status()).plans.find(p=>p.hash===hash)!;
+      const early=await host("flexSettle",{parent,slot:"early"});
+      const amount=(hash:string,unit:string)=>rows.find(r=>r.input.txHash===hash && r.input.outputIndex===0)!.output.amount.find(a=>a.unit===unit)?.quantity;
+      expect(amount(early,currency==="tADA"?"lovelace":tokenUnits[currency])).toBe(currency==="tADA"?"29730000":"26730000");
+      expect((await status(parent)).slots.map(s=>s.open)).toEqual([false,true]);
+      await expect(sponsor("flexSponsor",{parent,support:5})).rejects.toThrow(/before the first payout/);
+      const late=await host("flexSettle",{parent,slot:"late"});
+      expect(amount(late,currency==="tADA"?"lovelace":tokenUnits[currency])).toBe(currency==="tADA"?"22800000":"19800000");
+      expect((await status(parent)).slots.every(s=>!s.open)).toBe(true);
+      if(currency==="tADA"){
+        await expect(sponsor("collectFees",{feeContract:"flexible"})).rejects.toThrow(/Settings/);
+        await setup("collectFees",{feeContract:"flexible"});
+        expect((await app.status()).feeAccounts.flexible).toBe("0");
+      }
+      const unused=await host("flexCreate",{terms});
+      await sponsor("flexSponsor",{parent:unused,support:9});
+      await guest("flexJoin",{parent:unused,quantity:1,choices:["early"]});
+      const [seat]=(await status(unused)).seats;
+      await expect(host("flexClose",{parent:unused})).rejects.toThrow(/close/);
+      vi.setSystemTime(closes+9000);
+      const close=await guest("flexClose",{parent:unused});
+      expect(amount(close,"lovelace")).toBe("6000000");
+      await expect(host("flexRefund",{parent:unused,targets:[seat.ref]})).rejects.toThrow(/original wallet/);
+      const back=await guest("flexRefund",{parent:unused,targets:[seat.ref]});
+      expect(amount(back,currency==="tADA"?"lovelace":tokenUnits[currency])).toBe("10000000");
+    }finally{rmSync(dir,{recursive:true,force:true});}
+  },180000);
+  it.runIf(hasBundledBlueprint())("pays twelve separate token seats and ten sponsors within ledger limits",async()=>{
+    const dir=mkdtempSync(join(tmpdir(),"pledge-flex-budget-"));
+    try{
+      const {app,payer}=testLedger(dir);
+      const currency="Demo tiUSD",unit=tokenUnits[currency];
+      const settings=await payer(1),host=await payer(2),guest=await payer(3,{[unit]:"900000000"}),supporter=await payer(4,{[unit]:"900000000"});
+      await settings("setup");
+      const closes=Date.now()+900000;
+      const parent=await host("flexCreate",{terms:{title:"Group session",place:"Park",category:"Sports",price:5,currency,capacity:12,early:closes+600000,late:closes+900000,closes}});
+      for(let i=0;i<10;i++)await supporter("flexSponsor",{parent,support:5});
+      await guest("flexJoin",{parent,quantity:12,together:false,choices:["early","late"]});
+      await host("flexSettle",{parent,slot:"early"});
+      expect((await app.status()).plans.find(p=>p.hash===parent)?.slots[0].open).toBe(false);
+      const unused=await host("flexCreate",{terms:{title:"Party recovery",place:"Park",category:"Sports",price:5,currency,capacity:12,early:closes+600000,late:closes+900000,closes}});
+      for(const slot of ["early","late"])await guest("flexJoin",{parent:unused,quantity:12,together:false,choices:[slot]});
+      vi.setSystemTime(closes+9000);
+      const targets=(await app.status()).plans.find(p=>p.hash===unused)!.seats.map(s=>s.ref);
+      expect(targets).toHaveLength(24);
+      await guest("flexRefund",{parent:unused,targets});
+    }finally{rmSync(dir,{recursive:true,force:true});}
+  },180000);
   it("only sends the key as a Demeter header and scopes the lookup", async()=>{
     const http=vi.fn(async()=>Response.json({id:1,result:[{transaction:{id:"aa"},index:1,
       address:"a",value:{ada:{lovelace:123},abc:{"":1}},datum:"d87980"}]}));
@@ -382,7 +446,7 @@ describe("Preprod interface",()=>{
       const settingsHash=await treasury("setup");
       const verified=app.verification()!;
       expect(verified.launch).toBe(settingsHash);
-      expect(verified.contract).toBe((await app.status()).escrow);
+      expect(verified.contract).toBe((await app.status()).flexEscrow);
       expect(verified.policy).toBe((await app.status()).policy);
       expect(verified.settings).toMatch(/^addr_test1/);
       const host=await payer(9);
@@ -450,7 +514,7 @@ describe("Preprod interface",()=>{
       const largePayout=await host("settle",{parent:large,slot:"late"});
       expect(rows.some(u=>u.input.txHash===largePayout && u.output.address===capped.venue &&
         u.output.amount[0].quantity===String(3000000+maxCapacity*4950000))).toBe(true);
-      expect((await app.status()).feeAccounts).toEqual({meetup:null,party:String(maxCapacity*50000),bundled:null,sized:null,fixed:null});
+      expect((await app.status()).feeAccounts).toEqual({flexible:null,meetup:null,party:String(maxCapacity*50000),bundled:null,sized:null,fixed:null});
       await treasury("collectFees",{feeContract:"party"});
       const small=await treasury("create",{terms:{...terms,capacity:minCapacity}});
       for(const join of buyers.slice(0,minCapacity)) await join("join",{parent:small,choices:["early"]});

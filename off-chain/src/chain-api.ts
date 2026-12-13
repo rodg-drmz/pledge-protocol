@@ -1,3 +1,4 @@
+import {isFlexAction} from "./flexible.js";
 import {formatToken,tokenUnits} from "./meetup-currency.js";
 import {Faucet} from "./faucet.js";
 import {join} from "node:path";
@@ -25,7 +26,7 @@ if(sharedPilotOrigin && (!sharedPilotOrigin.startsWith("https://") || new URL(sh
   throw Error("PLEDGE_SHARED_PILOT_ORIGIN must be an HTTPS origin.");
 let dispenser:Faucet|undefined;
 const faucetActions=["faucetStatus","faucetClaim","faucetReceipt"];
-const publicAction=(action:string)=>faucetActions.includes(action)||isMeetupAction(action)||["status","join","create","settle","refund","submit"].includes(action);
+const publicAction=(action:string)=>faucetActions.includes(action)||isMeetupAction(action)||isFlexAction(action)||["status","join","create","settle","refund","submit"].includes(action);
 async function hostedRequest(data:Record<string,unknown>){
   try {
     const response=await fetch(sharedPilotOrigin+"/pledge/chain",{method:"POST",redirect:"error",
@@ -62,7 +63,7 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
     for await(const chunk of req){body+=chunk;if(body.length>512000)throw new UserError("Wallet response too large.");}
     const data=JSON.parse(body);
     action=data.action;
-    const meetupFees=["fundFees","collectFees"].includes(action) && data.feeContract==="meetup";
+    const meetupFees=["fundFees","collectFees"].includes(action) && ["meetup","flexible"].includes(data.feeContract);
     if(!local && !publicAction(action) && !meetupFees){
       res.writeHead(403).end(JSON.stringify({error:"Manage Pledge Settings from the local coordinator."}));return;
     }
@@ -109,7 +110,7 @@ export async function chainApi(req:IncomingMessage,res:ServerResponse,origin:str
       res.writeHead(400).end(JSON.stringify({error:e.message,fundingCurrency:e.currency}));return;
     }
     // No raw transport, wallet or SDK errors in browser responses.
-    if((["refund","settle","collectFees"].includes(action) || isMeetupAction(action)) && TxBuildError.is(e,"INSUFFICIENT_COLLATERAL")){
+    if((["refund","settle","collectFees"].includes(action) || isMeetupAction(action) || isFlexAction(action)) && TxBuildError.is(e,"INSUFFICIENT_COLLATERAL")){
       const amount=e.details.required;
       res.writeHead(400).end(JSON.stringify({
         error:"Your wallet needs a separate ADA-only input for collateral. Check the wallet’s collateral setting and try again.",

@@ -20,6 +20,12 @@ export function meetupProgress(p) {
 
 }
 
+export function contributionSwitch(){
+  return `<fieldset class="contribution-mode"><legend class="visually-hidden">Pledge type</legend>
+        <label><input type="radio" name="mode" value="seats" checked><span>Reserve seats</span></label>
+        <label><input type="radio" name="mode" value="sponsor"><span>Sponsor only</span></label></fieldset>`
+}
+
 export function meetupDetails(p,connected,{esc,stamp,inviteControls}) {
   const t=p.terms, currency=meetupCurrency(t), open=p.phase==="open"
   const remaining=t.capacity-p.seats, seatsOpen=open && remaining>0, sponsorOpen=open && p.sponsors<10
@@ -39,9 +45,7 @@ export function meetupDetails(p,connected,{esc,stamp,inviteControls}) {
     <div class="pledge-overview"><strong>${t.price} ${currency} <small>/ seat</small></strong><span>${open?(remaining?seats(remaining)+" available":"All seats reserved")+" · ":""}${status}</span></div>
     ${entries.length?`<p class="my-deposit"><b>Your pledge · ${entries.reduce((sum,e)=>sum+e.amount,0)/1e6} ${currency}</b><span>${mySeats?seats(mySeats):"Sponsorship"} · ${closed?phases[p.phase]:"Held for this Meetup"}</span></p>`:""}
     ${seatsOpen || sponsorOpen?`<form class="meetup-contribution" data-contribution="${seatsOpen?"seats":"sponsor"}">
-      ${seatsOpen && sponsorOpen?`<fieldset class="contribution-mode"><legend class="visually-hidden">Pledge type</legend>
-        <label><input type="radio" name="mode" value="seats" checked><span>Reserve seats</span></label>
-        <label><input type="radio" name="mode" value="sponsor"><span>Sponsor only</span></label></fieldset>`:""}
+      ${seatsOpen && sponsorOpen?contributionSwitch():""}
       ${seatsOpen?`<label class="amount-field">${entries.length?"Additional seats":"Seats for your party"}<select name="quantity">${Array.from({length:remaining},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("")}</select></label>`:""}
       ${sponsorOpen?`<label class="amount-field"${seatsOpen?" hidden":""}>Sponsorship in ${currency}<input name="support" type="number" min="5" max="10000" step="1" value="10" required ${seatsOpen?"disabled":""}></label>`:""}
       <div class="contribution-funds"><small data-funds aria-live="polite"></small><button hidden class="quiet" type="button" data-action="affordable-seats"></button></div>
@@ -73,7 +77,7 @@ export function updateMeetupForm(form, resetCapacity=false) {
   e.capacity.min=meetup?1:2
   e.capacity.max=meetup?30:12
   if(resetCapacity) e.capacity.value=meetup?30:4
-  const currency=meetup?e.currency.value:"tADA"
+  const currency=e.currency.value
   form.querySelector("[data-price-label]").textContent="Price per seat ("+currency+")"
   const attendance=e.threshold.value==="attendance"
   form.querySelector("[data-target-label]").textContent=attendance?"Minimum seats":"Funding goal in "+currency

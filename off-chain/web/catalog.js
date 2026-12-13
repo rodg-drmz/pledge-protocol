@@ -7,7 +7,7 @@ const northPark="de6a076cd7ff8ce9826875cfb6e413e9c184f4110217ade1d5c1a5cb58b4cf2
 export function acceptsContribution(p,now=Date.now()) {
   if(p.template || !p.terms || !(p.terms.closes>now)) return false
   if(isMeetup(p)) return p.phase==="open" && (p.seats<p.terms.capacity || p.sponsors<10)
-  return !!p.partySeats && p.feeBps===100 && !p.expired && p.slots.some(s=>s.joinable)
+  return !!p.partySeats && p.feeBps===100 && !p.expired && (p.sponsorshipOpen || p.slots.some(s=>s.joinable))
 }
 
 // Prefer the host's starter-pack-priced successor when it is published.
@@ -41,8 +41,9 @@ export function walletCollectionGroup(p,wallet) {
     if (["confirmed","cancelled","returned"].includes(p.phase)) return "past"
     return p.phase==="returnable"?"recovery":"active"
   }
+  if(p.sponsors?.some(e=>e.address===wallet.bech32))return p.expired?"recovery":"active"
   const deposit=p.seats.some(s=>s.owner===key)
   const pending=deposit || (host && p.slots.some(s=>s.open))
   if (pending) return p.expired?"recovery":"active"
-  if (host || p.pastSeats?.some(s=>s.owner===key)) return "past"
+  if (host || p.sponsorHistory?.some(e=>e.address===wallet.bech32) || p.pastSeats?.some(s=>s.owner===key)) return "past"
 }

@@ -6,6 +6,8 @@ Flexible-date hosts choose 2–12 seats per session. For example, a group wants 
 
 **Team** — DRMZ · Rodrigo Gomez ([@rodg-drmz](https://github.com/rodg-drmz))
 
+New two-date pledges can use tADA or any of the stablecoins offered in Create a Pledge. Reserve seats for one or either date, or sponsor the first full session without taking a seat. Both sessions can pay out in sequence. The host locks 6 tADA in total and recovers 3 per session. After the deadline anyone can return unused sponsorships and reserves. Guest seat outputs remain independently refundable. [Two-date contract rules](spec/pledge.md#sponsored-two-date-pledges)
+
 ## Host a single-date Meetup
 
 Choose **Discover pledges → San Diego Meetup → Create this pledge**, or select **Single-date Meetup** when creating a pledge. Set one date, a seat price, a capacity of up to 30 and either a minimum attendance or a gross funding goal. Publish the registration and confirmation deadlines with the invite. Seat pledges cover a whole party. Up to ten additional sponsorship pledges can support the event without reserving seats.

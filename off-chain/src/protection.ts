@@ -29,7 +29,7 @@ export function protectionPage(shell: string, refs: References, revision?: strin
       <ul class="process-steps" role="list" aria-label="Deposit rules">
         <li><span class="step-icon" data-icon="group" aria-hidden="true"></span><div>
           <h2>You choose when you can go</h2>
-          <p>For a Meetup, reserve seats on one date or sponsor without attending. For flexible plans, choose one time or either time. Each deposit can pay for one session. Choose “Keep our seats together” and all your seats must fit in the same session.</p>
+          <p>For a Meetup, reserve seats on one date or sponsor without attending. For two-date plans, choose one time or either time. Your seat deposit pays for one session. You can also sponsor a new two-date plan. The first full session to pay out receives that support. Choose “Keep our seats together” and all your seats must fit in the same session.</p>
         </div></li>
         <li><span class="step-icon" data-icon="settlement" aria-hidden="true"></span><div>
           <h2>The host gets paid when the plan qualifies</h2>
@@ -37,7 +37,7 @@ export function protectionPage(shell: string, refs: References, revision?: strin
         </div></li>
         <li><span class="step-icon" data-icon="calendar" aria-hidden="true"></span><div>
           <h2>How refunds reach your wallet</h2>
-          <p>If a Meetup host cancels before payout, the transaction returns every seat pledge and sponsorship. Anyone can trigger returns after a missed goal or confirmation deadline. For flexible plans, claim your unused deposit from <a href="/pledge/#mine">My pledges</a> after expiry.</p>
+          <p>If a Meetup host cancels before payout, the transaction returns every seat pledge and sponsorship. Anyone can trigger returns after a missed goal or confirmation deadline. After a two-date plan expires, anyone can return its unused sponsorships and host reserve. Claim unused seat deposits from <a href="/pledge/#mine">My pledges</a>.</p>
         </div></li>
       </ul>
     </div>

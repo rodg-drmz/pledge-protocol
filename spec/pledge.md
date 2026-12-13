@@ -93,3 +93,11 @@ The dispenser pays transaction fees from its own wallet. A claim sends one fixed
 ## Archived deployments
 
 The original zero-fee pilot and the earlier fixed, sized and bundled single-seat versions are closed to new pledges. Receipts, validators and existing settlement and recovery rules are retained. The old four-seat fee balance can release accrued fees only. Its collection rule recreates exactly 2 tADA under the same script and datum.
+
+## Sponsored two-date pledges
+
+New two-date launches select one supported Preprod currency. A one-shot event marker identifies the shared 6 tADA reserve. A full session releases 3 tADA to the host. Both sessions may settle, in either order. Their transactions spend successive versions of the marked output. Each guest funds a separate seat output for the chosen session or either session. Split parties use one output per seat.
+
+Up to ten sponsorship contributions can join the marked event before the first payout. Each backs either date and reserves zero seats. The first full session consumes the current marker, includes every registered sponsorship in its payout and leaves an empty sponsor list. The remaining session collects only its own seat deposits. A successful payout sends 1% of its gross to the Settings treasury in the event currency. Each token contribution includes 2 tADA, which goes back to its contributor at payout or refund. A separate token fee output requires minimum ADA from the transaction payer. Small tADA fees accumulate in a shared balance opened once with 2 tADA. Any wallet may provide the initial float. Only the Settings wallet can collect accrued fees, leaving the float in place.
+
+After the booking deadline anyone can return all unused sponsorships and remaining reserves to their original addresses in one transaction. Unspent seats remain individually recoverable by their owners even after that transaction or a protocol pause. The marker burns once the last session pays or when the event closes. Existing funded events keep their original contracts.

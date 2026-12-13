@@ -1,11 +1,12 @@
 
+import type {Currency} from "./meetup-currency.js";
 import { defaultCapacity, validCapacity, matchSessions, type Offer, type Session } from "./match.js";
 
 const slots: Session[] = ["early","late"];
 export const categories = ["Sports","Outdoors","Art","Music","Food","Learning","Networking"];
 type Terms = {
   title:string; place:string; category:string; price:number;
-  early:number; late:number; closes:number; capacity?:number;
+  early:number; late:number; closes:number; capacity?:number; currency?:Currency;
 };
 type Plan = Terms & {
   capacity:number;

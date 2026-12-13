@@ -1,7 +1,7 @@
 import {transactionReview,renderTransactionReview} from "./review.js"
 import {availableFunds,contributionCost} from "./contribution-funds.js"
 import {meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency.ts"
-import {meetupTemplate,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
+import {meetupTemplate,contributionSwitch,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
 import {defaultCapacity, minCapacity, maxCapacity} from "../src/match.ts"
 import {sessionPayout} from "../src/plans.ts"
 import {testerMeetup,hopnonymousMeetup,walletCollectionGroup,acceptsContribution,featuredOrder,preprodOutcomes} from "./catalog.js"
@@ -135,7 +135,7 @@ export function sessionProgress(plan, receipts=[]) {
   }
   const flexible=flexibleParties.reduce((sum,n)=>sum+n,0)
   const sessions=plan.slots.map(slot=>{
-    const receipt=receipts.find(r=>r.parent===plan.hash && r.observed && r.consumed?.includes(slot.ref))
+    const receipt=slot.outcome?{action:slot.outcome,hash:slot.receipt}:receipts.find(r=>r.parent===plan.hash && r.observed && r.consumed?.includes(slot.ref))
     const rosterSeats=slot.roster.reduce((total,ref)=>total+(quantity.get(ref)??1),0)
     const ready=rosterSeats===capacity
     // Track whole-party combinations, including partial progress. A shared pair
@@ -312,6 +312,20 @@ async function openInvite() {
     '<p>Pledge needs a connection to Preprod to check this invite.</p><button class="secondary" data-action="retry-invite">Retry invite</button>')
 }
 export function recoveryPanel(p,wallet) {
+  if(p.sharedReserve && p.expired){
+    const cur=meetupCurrency(p.terms), mine=p.seats.filter(s=>s.owner===wallet?.addr.slice(2,58))
+    const groups=new Map()
+    for(const seat of mine){
+      if(!groups.has(seat.address))groups.set(seat.address,[])
+      groups.get(seat.address).push(seat)
+    }
+    const close=p.headRef?`<button class="secondary" data-action="flexClose">Return ${p.open===3?6:3} tADA reserve${p.sponsors.length?" and sponsorships":""}</button>`:""
+    const reclaim=[...groups.values()].map(group=>{
+      const amount=group.reduce((n,s)=>n+s.quantity*p.terms.price,0)
+      return `<button class="primary" data-action="refund" data-targets="${group.map(s=>s.ref).join(",")}">Recover ${amount} ${cur}${isStableCurrency(cur)?" + "+2*group.length+" tADA":""}</button>`
+    }).join("")
+    return close || reclaim?`<section class="my-deposit"><b>Recovery available</b>${reclaim}${close}</section>`:""
+  }
   if (!p.expired || !wallet) return ""
   const owner=wallet.addr.slice(2,58)
   const claims=p.seats.filter(s=>s.owner===owner).map(s=>({ref:s.ref,amount:p.terms.price*(s.quantity??1),label:(s.quantity??1)>1?seatLabel(s.quantity)+" together":"Seat deposit"}))
@@ -347,11 +361,13 @@ function viewPlan(p) {
   const mine=p.seats.filter(s=>s.owner===owner)
   const previous=(p.pastSeats??[]).filter(s=>s.owner===owner)
   const allowed=p.slots.filter(s=>s.joinable).map(s=>s.slot)
-  const canJoin=p.partySeats && p.feeBps===100 && allowed.length>0 && !mine.length && !previous.length && !p.expired
+  const canJoin=p.partySeats && p.feeBps===100 && allowed.length>0 && (p.sharedReserve || (!mine.length && !previous.length)) && !p.expired
   const choices=allowed.length===2?[...allowed,"either"]:allowed
+  const currency=meetupCurrency(t),canSponsor=p.sponsorshipOpen
+  const supporting=p.sponsors?.filter(e=>e.address===connected?.bech32).reduce((n,e)=>n+e.amount/1e6,0)
   const depositRow=(seat,status,hash)=>{
     const n=seat.quantity??1
-    return `<div class="my-deposit"><b>Your ${t.price*n} tADA deposit</b><span>${seatLabel(n)}${n>1?" together":""} · ${status}</span>
+    return `<div class="my-deposit"><b>Your ${t.price*n} ${currency} deposit</b><span>${seatLabel(n)}${n>1?" together":""} · ${status}</span>
       ${hash?`<a href="https://preprod.cardanoscan.io/transaction/${hash}" target="_blank" rel="noreferrer">View receipt ↗</a>`:""}</div>`
   }
   const depositState=[
@@ -360,19 +376,26 @@ function viewPlan(p) {
   ].join("")
   const retired=!p.partySeats
   const policy=retired?`<div class="recovery-panel"><h3>Archived pledge</h3><p>Registration is closed. Original recovery terms apply.</p></div>`:
-    `<p>${payoutCopy(t.price,capacity)}</p>`
+    `<p>${p.sharedReserve?"Each full session pays 99% to the host and 1% to Pledge in "+currency+". The first payout includes all sponsorships. Each payout returns 3 tADA of the host reserve.":payoutCopy(t.price,capacity)}</p>`
   detail(t.title,`<section class="plan" data-parent="${p.hash}">${where}
     <p class="booking-rule"><b>Flexible dates · ${capacity} seats per session</b> · Pledging ${p.expired?"closed":"closes"} ${stamp(t.closes)}.</p>
     ${recoveryPanel(p,connected)}${depositState}
     ${p.expired && !connected && (p.seats.length || p.slots.some(s=>s.open))?'<button class="primary" data-action="wallet">Connect wallet to check recovery</button>':""}
-    ${canJoin?`${p.partySeats?`<div class="party-size"><label>How many seats? <select name="quantity">${Array.from({length:Math.max(p.room.early,p.room.late,p.room.eitherSplit)},(_,i)=>`<option value="${i+1}">${seatLabel(i+1)}</option>`).join("")}</select></label>
+    ${supporting?`<p class="my-deposit">Your sponsorship · ${supporting} ${currency}</p>`:""}
+    ${canJoin && canSponsor?contributionSwitch():""}
+    ${canJoin?`<div data-reserve-panel>${p.partySeats?`<div class="party-size"><label>How many seats? <select name="quantity">${Array.from({length:Math.max(p.room.early,p.room.late,p.room.eitherSplit)},(_,i)=>`<option value="${i+1}">${seatLabel(i+1)}</option>`).join("")}</select></label>
       <label class="party-together" hidden><input type="checkbox" name="together" checked> Keep our seats together</label></div>`:"<p>This invite accepts one seat per wallet.</p>"}
       <fieldset class="time-choice"><legend>When can you go?</legend>
       <div class="time-options">${choices.map(choice=>`<label><input type="radio" name="availability" value="${choice}"><span>${choiceLabel[choice]}${choice==="either"?"":`<small>${stamp(t[choice])}</small>`}</span></label>`).join("")}</div>
       </fieldset>
-      <p class="choice-summary" aria-live="polite">Choose your availability to review one ${t.price} tADA deposit.</p>
+      <p class="choice-summary" aria-live="polite">Choose your availability to review one ${t.price} ${currency} deposit.</p>
       <div class="contribution-funds"><small data-flexible-funds aria-live="polite"></small></div>
-      <button class="primary" data-action="join" disabled>Review and Pledge</button>`:""}
+      <button class="primary" data-action="join" disabled>Review and Pledge</button></div>`:""}
+    ${canSponsor?`<form data-contribution="sponsor" class="meetup-contribution" ${canJoin?"hidden":""}>
+      <label class="amount-field">Sponsorship in ${currency}<input name="support" type="number" min="5" max="10000" required step="1" value="10"></label>
+      <small>Back either date. The first full session to pay out receives your support.</small>
+      <div class="contribution-funds"><small data-funds aria-live="polite"></small></div>
+      <button class="primary" type="submit">Review and Pledge</button></form>`:""}
     ${progressRows(p,true)}
     <details class="pledge-terms"><summary>Pledge details &amp; refunds</summary>
       <p>${p.expired?"Owners can recover unused deposits and reserves.":"A full session can pay the host before booking closes. After the deadline you can recover unused seats."} The host handles the booking.</p>
@@ -441,9 +464,10 @@ function updateChoice(plan) {
   button.disabled=!choice
   const funds=detailBalances.get(plan)
   if(funds){
-    const cost=contributionCost("tADA",total,funds)
+    const cost=contributionCost(meetupCurrency(p.terms),total,funds)
     plan.querySelector("[data-flexible-funds]").textContent=cost.text
     if(cost.shortage)button.disabled=true
+    if(isStableCurrency(p.terms.currency) && (funds.get("lovelace")??0n)<2000000n*BigInt(together?1:quantity)){button.disabled=true;plan.querySelector("[data-flexible-funds]").textContent="Each separate seat deposit needs 2 refundable tADA."}
   }
   button.textContent="Review and Pledge"
   const when=choice==="either"?"either time":choice?"the "+choice+" session":"your selected time"
@@ -453,14 +477,14 @@ function updateChoice(plan) {
   const blocked=!plan.querySelector("input[name=availability]:enabled")
   plan.querySelector(".choice-summary").textContent=blocked?
     "No session has room for that many seats together. Choose fewer seats or allow separate assignments.":
-    `${total} tADA · ${rule}`
+    `${total} ${meetupCurrency(p.terms)}${isStableCurrency(p.terms.currency)?" + "+2*(together?1:quantity)+" refundable tADA":""} · ${rule}`
 
 }
 
 function renderNetwork() {
   $("#network-state").textContent=networkState
   $("#settings").innerHTML=!ledger?"":ledger.policy?
-    `<details><summary>Settings policy and Pledge address</summary><p>${esc(ledger.policy)}</p><p>${esc(ledger.escrow)}</p></details>`:
+    `<details><summary>Settings policy and Pledge address</summary><p>${esc(ledger.policy)}</p><p>${esc(ledger.flexEscrow??ledger.escrow)}</p></details>`:
     ledger.receipts.some(r=>r.action==="setup")?"<p>Waiting for the Settings output. Check its receipt before trying again.</p>":
     '<p>Hosting starts with a one-time Settings transaction. The signing wallet controls the pilot’s pause key.</p><button class="secondary" data-action="setup">Review Settings launch</button>'
   $("#history").innerHTML=ledger?.receipts.length?ledger.receipts.slice().reverse().map(r=>`<div><b>${esc(r.action)}</b> · ${r.observed?"Output observed "+stamp(r.observed):"Unverified · check before retrying"}
@@ -473,13 +497,13 @@ function renderNetwork() {
     const administration=connected?.bech32===ledger.treasury
     const accounts=Object.entries(ledger.feeAccounts??{fixed:ledger.feeBalance})
     const row=([contract,balance])=>{
-      const label={meetup:"Single-date Meetups",party:"New pledges · party seats",bundled:"Earlier single-seat pledges",fixed:"Earlier four-seat pledges",sized:"Earlier variable-size pledges"}[contract]
+      const label={flexible:"Sponsored two-date pledges",meetup:"Single-date Meetups",party:"Earlier pledges · party seats",bundled:"Earlier single-seat pledges",fixed:"Earlier four-seat pledges",sized:"Earlier variable-size pledges"}[contract]
       const collect=balance!==null && Number(balance)>0
       const action=collect?"collectFees":"fundFees"
       return `<p><b>${label}</b> · ${balance===null?"Fee balance unopened":money(balance)+" in fees"}</p>
-        ${administration && (collect || (balance===null && ["party","meetup"].includes(contract)))?`<button class="secondary" data-action="${action}" data-fee-contract="${contract}">${collect?"Review fee collection":"Open fee balance · 2 tADA"}</button>`:""}`
+        ${administration && (collect || (balance===null && ["party","meetup","flexible"].includes(contract)))?`<button class="secondary" data-action="${action}" data-fee-contract="${contract}">${collect?"Review fee collection":"Open fee balance · 2 tADA"}</button>`:""}`
     }
-    const current=([name])=>["party","meetup"].includes(name)
+    const current=([name])=>["party","meetup","flexible"].includes(name)
     const controls=accounts.filter(current).map(row).join("")+
       `<details><summary>Archived fee balances</summary>${accounts.filter(a=>!current(a)).map(row).join("")}</details>`
     $("#settings").insertAdjacentHTML("beforeend",`<details><summary>Protocol fee wallet</summary><p>Each successful session pays 1% of its deposits to the Settings wallet.</p><code>${esc(ledger.treasury)}</code>${controls}</details>`)
@@ -611,6 +635,15 @@ function redrawPlan() {
     return
   }
   const updated=$("#detail .plan")
+  if(mode==="sponsor" && updated.querySelector('[name=mode][value=sponsor]')){
+    updated.querySelector('[name=mode][value=sponsor]').checked=true
+    updated.querySelector("[data-reserve-panel]").hidden=true
+    updated.querySelector("[data-contribution]").hidden=false
+  }
+  if(support && updated.querySelector("[name=support]")){
+    updated.querySelector("[name=support]").value=support
+    displayContributionFunds(updated.querySelector("[data-contribution]"))
+  }
   const count=updated.querySelector("[name=quantity]")
   if (count && quantity) {
     if (![...count.options].some(o=>o.value===quantity)) count.add(new Option(seatLabel(Number(quantity)),quantity))
@@ -697,11 +730,8 @@ function hostPayout() {
     $("#fee-estimate").textContent=e.currency.value==="tADA" && ledger?.treasury===connected?.bech32 && ledger?.feeAccounts?.meetup===null?"Settings wallet setup: 2 additional tADA.":""
     return
   }
-  const capacity=Number(form.elements.capacity.value)
-  $("#host-payout").textContent="Refundable reserves: 6 tADA across two dates · 1% fee on payout."
-  const feeAccount=ledger?.feeAccounts && "party" in ledger.feeAccounts?ledger.feeAccounts.party:ledger?.feeAccounts && "bundled" in ledger.feeAccounts?ledger.feeAccounts.bundled:capacity===defaultCapacity?ledger?.feeBalance:ledger?.feeAccounts?.sized
-  $("#fee-estimate").textContent=ledger?.treasury===connected?.bech32 && ledger?.feeBps===100 && feeAccount===null?
-    "The Settings wallet also supplies a one-time 2 tADA balance for this contract to collect small fees.":""
+  $("#host-payout").textContent="Shared refundable reserve: 6 tADA across two dates · 1% fee on payout."
+  $("#fee-estimate").textContent=""
 }
 function create(p) {
   const form=$("#create form")
@@ -744,7 +774,10 @@ async function prepare(data) {
     error.fundingCurrency="tADA"
     throw error
   }
-  const request={...data,address:account.addr,utxos}
+  const plan=activities().find(p=>p.hash===data.parent)
+  const action=data.action==="create"?"flexCreate":plan?.sharedReserve?({join:"flexJoin",settle:"flexSettle",refund:"flexRefund"}[data.action]??data.action):data.action
+  if((action==="flexCreate" || plan?.sharedReserve) && !ledger.flexEscrow)throw Error("Refresh to load the new two-date contract.")
+  const request={...data,action,address:account.addr,utxos}
   let draft
   try { draft=await call(request) }
   catch (error) {
@@ -759,12 +792,11 @@ async function prepare(data) {
     draft=await call({...request,collateralUtxos})
   }
   checkCurrentWallet(account)
-  const plan=activities().find(p=>p.hash===data.parent)
-  const selectedCurrency=meetupCurrency(data.meetupTerms??plan?.terms)
+  const selectedCurrency=meetupCurrency(data.meetupTerms??data.terms??plan?.terms)
   if(isStableCurrency(selectedCurrency) && draft.settlementAsset!==tokenUnits[selectedCurrency])
     throw Error("This coordinator could not verify the selected Preprod asset. Refresh before reviewing again.")
   review={...draft,parent:data.parent}
-  const view=transactionReview(data,plan,review,stamp)
+  const view=transactionReview({...data,action},plan,review,stamp)
   $("#review-title").textContent=view.title
   $("#summary").innerHTML=renderTransactionReview(review,view,esc)
   show("review")
@@ -857,6 +889,12 @@ function start() {
     if($("#detail").open && !signing)refreshContributionFunds()
   })
   $("#detail").addEventListener("change",event=>{
+    if(event.target.name==="mode" && event.target.closest(".plan")?.querySelector("[data-reserve-panel]")){
+      const p=event.target.closest(".plan"),sponsor=event.target.value==="sponsor"
+      p.querySelector("[data-reserve-panel]").hidden=sponsor
+      p.querySelector("[data-contribution]").hidden=!sponsor
+      return
+    }
     if (["quantity","together","availability"].includes(event.target.name)) updateChoice(event.target.closest(".plan"))
   })
   const capacityInput=$("#create [name=capacity]")
@@ -876,7 +914,8 @@ function start() {
     const sponsor=form.dataset.contribution==="sponsor"
     transaction(async()=>{
       try {
-        await prepare({action:"meetupJoin",parent:form.closest(".plan").dataset.parent,
+        const parent=form.closest(".plan").dataset.parent
+        await prepare({action:activities().find(p=>p.hash===parent)?.sharedReserve?"flexSponsor":"meetupJoin",parent,
           quantity:sponsor?0:Number(form.elements.quantity.value),support:sponsor?Number(form.elements.support.value):undefined})
       } catch(error) {
         if(!error.fundingCurrency || !form.isConnected)throw error
@@ -952,7 +991,7 @@ function start() {
       return
     }
     if (action==="sign") return transaction(sign)
-    if (["setup","settle","join","refund","fundFees","collectFees","meetupCancel","meetupReturn","meetupConfirm"].includes(action)) {
+    if (["setup","settle","join","refund","fundFees","collectFees","meetupCancel","meetupReturn","meetupConfirm","flexClose"].includes(action)) {
       if (!connected) return walletDialog()
       const plan=b.closest(".plan")
       const choice=plan?.querySelector("input[name=availability]:checked")?.value
