@@ -122,7 +122,7 @@ export function giveawayCreateForm(wallet, esc) {
       'value="' + dateValue(now + 172800000) + '"',
     ) +
     "</div>" +
-    "<p>Choose different wallets for the buyer and reviewer. The buyer shares a redacted receipt privately. Publishing locks a refundable 4 tADA reserve.</p>" +
+    "<p>Choose different wallets for the buyer and reviewer. For this Preprod rehearsal, use a sample receipt. Reimbursement is in demo tokens. Publishing locks a refundable 4 tADA reserve.</p>" +
     submit("Review giveaway") +
     "</form>"
   );
@@ -215,8 +215,18 @@ export function giveawayDetails(p, wallet, { esc, stamp, inviteControls }) {
     (p.winner >= 0 && !["open", "cancelled"].includes(p.phase)
       ? "<p>Selected box · <b>" + esc(options[p.winner]) + "</b></p>"
       : "") +
-    (p.price ? "<p>Buyer requests <b>" + amount(p.price) + " Demo tUSDM</b>.</p>" : "") +
+    (p.price
+      ? "<p>" +
+        (p.phase === "paid" ? "Buyer received" : "Receipt amount") +
+        " · <b>" +
+        amount(p.price) +
+        " Demo tUSDM</b>.</p>"
+      : "") +
     control +
+    (p.phase === "open" && p.entries.length === 32
+      ? "<p>All 32 commitments are in. Funding closes " + esc(stamp(t.closes)) + ".</p>"
+      : "") +
+    '<button class="quiet refresh-availability" type="button" data-action="refresh">Refresh availability</button>' +
     "<details><summary>Funding and refund rules</summary><p>Funding closes " +
     esc(stamp(t.closes)) +
     ". Reimbursement closes " +

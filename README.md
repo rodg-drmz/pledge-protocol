@@ -12,7 +12,7 @@ Pledge helps a group fund a plan together. A host shares an invite, guests reser
 
 ### Community Giveaway
 
-Open the [Community Giveaway template](https://pledge-preprod-production.up.railway.app/pledge/#community-giveaway) under **Discover pledges → Host from a template**. For a local trading-card giveaway, choose two boxes such as Mudwater Bored Ape Yacht Club and Pudgy Penguins, or enter VeeFriends. Each supporter pledges Pledge Demo tUSDM for one box or either. The organizer locks 4 refundable tADA. Each pledge adds 2 refundable tADA.
+Open the [Community Giveaway template](https://pledge-preprod-production.up.railway.app/pledge/#community-giveaway) under **Discover pledges → Host from a template**. For a local trading-card giveaway, choose two boxes such as Mudwater Bored Ape Yacht Club and Pudgy Penguins, or enter VeeFriends. Each supporter pledges Pledge Demo tUSDM for one box or either. The pilot supports up to 32 contributions per giveaway. The organizer locks 4 refundable tADA. Each pledge adds 2 refundable tADA.
 
 Set each box’s maximum purchase price, a funding deadline, a later reimbursement deadline, and two different Preprod wallets for the buyer and the receipt reviewer. A 1,300 Demo tUSDM purchase needs 1,313.131313 including the protocol fee. For a quick rehearsal, set each purchase limit to 20 and pledge 21. If both boxes qualify, dedicated support decides the winner. The first listed box wins a tie.
 
