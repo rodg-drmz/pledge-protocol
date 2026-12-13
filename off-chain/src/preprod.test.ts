@@ -217,6 +217,16 @@ describe("Preprod interface",()=>{
       expect(rows).toContain(collateralInput);
       expect(rows.find(u=>u.input.txHash===paid && u.output.address===mixed.output.address)?.output.amount)
         .toContainEqual({unit,quantity:"50000000"});
+      // The phone wallet can cover the evaluated fee, even though Mesh's first estimate is too high.
+      const phone=await payer(622,Object.fromEntries(Object.values(demoAssetNames).map(name=>[demoPolicyId+name,"10000000"])));
+      const [pure,,,tokenChange]=rows.filter(u=>u.input.txHash===String(622).padStart(64,"0"));
+      pure.output.amount[0].quantity="5000000";
+      tokenChange.output.amount[0].quantity="7398529";
+      const phoneRequest={parent:ada,quantity:1,utxos:[cbor(pure),cbor(tokenChange)]};
+      await expect(phone("meetupJoin",{...phoneRequest,collateralUtxos:[cbor(pure)]})).rejects.toThrow("Your pledge needs 10 tADA");
+      const booked=await phone("meetupJoin",phoneRequest);
+      const phoneChange=rows.find(u=>u.input.txHash===booked && u.output.address===tokenChange.output.address);
+      expect(phoneChange?.output.amount.filter(a=>a.unit!=="lovelace")).toHaveLength(3);
       await guest("meetupJoin",{parent:stable,quantity:4});
       await expect(guest("meetupJoin",{parent:stable,quantity:2})).rejects.toThrow("Your wallet has 10. You need 10 more Demo tUSDM.");
       await guest("meetupJoin",{parent:stable,quantity:1});

@@ -1,5 +1,5 @@
 import {transactionReview,renderTransactionReview} from "./review.js"
-import {contributionCost,faucetSupplies,walletFunds} from "./contribution-funds.js"
+import {availableFunds,contributionCost,faucetSupplies} from "./contribution-funds.js"
 import {meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency.ts"
 import {meetupTemplate,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
 import {defaultCapacity, minCapacity, maxCapacity} from "../src/match.ts"
@@ -374,9 +374,9 @@ async function refreshContributionFunds() {
   forms.forEach(displayContributionFunds)
   const account=connected
   const flexible=plan.querySelector("[data-flexible-funds]")
-  if((!forms.length && !flexible) || !account?.session.getBalance)return
+  if((!forms.length && !flexible) || !account || (!account.session.getUtxos && !account.session.getBalance))return
   try {
-    const balances=walletFunds(await account.session.getBalance())
+    const balances=await availableFunds(account.session)
     if(!plan.isConnected || account!==connected)return
     detailBalances.set(plan,balances)
     forms.forEach(displayContributionFunds)

@@ -1,15 +1,36 @@
 import {Cbor,CborUInt} from "@harmoniclabs/cbor"
 import {formatToken,tokenUnits,returnAda} from "../src/meetup-currency.ts"
 
-// CIP-30 getBalance returns a CBOR Value. Decode it locally and match the full asset ID.
-export function walletFunds(cbor) {
-  const value=Cbor.parse(cbor)
-  const [coin,assets]=value instanceof CborUInt?[value]:value.array
-  const balances=new Map([["lovelace",coin.num]])
-  const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("")
-  for(const {k:policy,v:names} of assets?.map??[]){
-    for(const {k:name,v:quantity} of names.map)balances.set(hex(policy.bytes)+hex(name.bytes),quantity.num)
+const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("")
+
+function addValue(balances, value) {
+  const [coin, assets] = value instanceof CborUInt ? [value] : value.array
+  const add = (unit, amount) => balances.set(unit, (balances.get(unit) ?? 0n) + amount)
+  add("lovelace", coin.num)
+  for (const {k: policy, v: names} of assets?.map ?? []) {
+    for (const {k: name, v: quantity} of names.map) add(hex(policy.bytes) + hex(name.bytes), quantity.num)
   }
+}
+
+export async function availableFunds(session) {
+  // A wallet can reserve collateral and omit it from the inputs it offers for payment.
+  if (session.getUtxos) {
+    try {
+      const balances = new Map()
+      for (const cbor of await session.getUtxos() ?? []) {
+        const [, output] = Cbor.parse(cbor).array
+        if (output.array) {
+          if (output.array.length === 2) addValue(balances, output.array[1])
+        } else {
+          const fields = new Map(output.map.map(({k, v}) => [k.num, v]))
+          if (!fields.has(2n) && !fields.has(3n)) addValue(balances, fields.get(1n))
+        }
+      }
+      return balances
+    } catch { /* A wallet may expose only the aggregate balance until review. */ }
+  }
+  const balances = new Map()
+  addValue(balances, Cbor.parse(await session.getBalance()))
   return balances
 }
 
@@ -20,7 +41,7 @@ export function contributionCost(currency,amount,balances,seatPrice) {
   let shortage,affordableSeats
   if(balances){
     const balance=balances.get(unit)??0n
-    parts.push(`Wallet balance ${formatToken(String(balance))} ${currency}`)
+    parts.push(`Available in wallet ${formatToken(String(balance))} ${currency}`)
     if(seatPrice){
       affordableSeats=Number(balance/(BigInt(seatPrice)*1000000n))
       if(token && affordableSeats*seatPrice<amount && affordableSeats>0){

@@ -162,14 +162,28 @@ export async function buildMeetup(c:BuildInput) {
       const minimum=getUtxoMinLovelace({address,amount:[{unit:"lovelace",quantity:String(returnAda)},{unit:token,quantity:String(entry.amount)}]},(await provider.fetchProtocolParameters()).coinsPerUtxoSize);
       requireThat(returnAda>=minimum,"The token return amount is below the current ledger minimum. Joining is unavailable.");
     }
-    let built;
-    try {
-      built=await builder.build([...collateralInputs,spendState(mConStr0([entryData(entry)])),guard.pubKey({address}),
-        stateOutput(plan,[entry,...view.entries],escrow),validity({from:now,until:Math.min(until,t.closes-2000)})],opts);
-    } catch(error) {
-      if(!TxBuildError.is(error,"INSUFFICIENT_FUNDS") || error.details.unit!=="lovelace")throw error;
-      const deposit=token?"2 refundable tADA":entry.amount/1e6+" tADA";
-      throw new ContributionFundingError(`Your pledge needs ${deposit}, plus tADA for network fees and wallet change. For these inputs, the builder estimates you need ${formatToken(String(error.details.missing))} more tADA. Keep a separate ADA input for collateral.`,"tADA");
+    const parts=[...collateralInputs,spendState(mConStr0([entryData(entry)])),guard.pubKey({address}),
+      stateOutput(plan,[entry,...view.entries],escrow),validity({from:now,until:Math.min(until,t.closes-2000)})];
+    let built, fee:bigint|undefined;
+    for(let attempt=0; ;attempt++){
+      try {
+        built=await builder.build(parts,{...opts,fee});
+        break;
+      } catch(error) {
+        // Mesh's first pass can exhaust the wallet using the maximum script budget.
+        // Start at the protocol fee floor, then use the minimum for the evaluated body.
+        if(fee!==undefined && attempt<4 && TxBuildError.is(error,"FEE_TOO_LOW")){
+          fee=error.details.minFee;
+          continue;
+        }
+        if(!TxBuildError.is(error,"INSUFFICIENT_FUNDS") || error.details.unit!=="lovelace")throw error;
+        if(fee===undefined){
+          fee=BigInt((await provider.fetchProtocolParameters()).minFeeB);
+          continue;
+        }
+        const deposit=token?"2 refundable tADA":entry.amount/1e6+" tADA";
+        throw new ContributionFundingError(`Your pledge needs ${deposit}, plus tADA for network fees and wallet change. For these inputs, the builder estimates you need ${formatToken(String(error.details.missing))} more tADA. Keep a separate ADA input for collateral.`,"tADA");
+      }
     }
     return {built,event,labels:["meetup"],summary:`Pledge ${entry.amount/1e6} ${currency} ${sponsorship?"as a sponsor without a seat":"for "+seats+" seat(s)"} at ${t.title}.${token?" Add 2 tADA for this contribution. It returns to you on payout or refund.":""} Refund address: ${address}. The host can cancel and return this contribution before payout.`};
   }

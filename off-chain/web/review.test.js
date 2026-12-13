@@ -1,23 +1,28 @@
 import {describe,it,expect} from "vitest"
 import {transactionReview,renderTransactionReview} from "./review.js"
 import {meetupProgress} from "./meetups.js"
-import {contributionCost,faucetSupplies,walletFunds} from "./contribution-funds.js"
+import {availableFunds,contributionCost,faucetSupplies} from "./contribution-funds.js"
 import {tokenUnits} from "../src/meetup-currency.ts"
 
 const terms={title:"Pottery Workshop",price:12,closes:500,early:1000,late:2000}
 const draft={summary:"Original terms",fee:"202357",collateral:"0",outputs:[],hash:"a".repeat(64)}
 const stamp=t=>t===500?"Sunday":"Monday"
 describe("Guest transaction review",()=>{
-  it("reads wallet funds by policy and shows the shortfall for two additional seats",()=>{
+  it("reads wallet funds by policy and shows the shortfall for two additional seats",async()=>{
     const unit=tokenUnits["Demo tUSDM"]
     // CIP-30 Value containing 12 tADA and 10 Pledge demo tUSDM.
-    const balances=walletFunds("821a00b71b00a1581c"+unit.slice(0,56)+"a14c"+unit.slice(56)+"1a00989680")
+    const value="821a00b71b00a1581c"+unit.slice(0,56)+"a14c"+unit.slice(56)+"1a00989680"
+    const balances=await availableFunds({getBalance:async()=>value})
     expect(contributionCost("Demo tUSDM",20,balances,10)).toMatchObject({affordableSeats:1,shortage:"Demo tUSDM"})
     expect(contributionCost("Demo tUSDM",10,balances,10).shortage).toBeUndefined()
     expect(contributionCost("tUSDM",10,balances,10)).toMatchObject({affordableSeats:0,shortage:"tUSDM"})
     expect(faucetSupplies("tUSDM")).toBeFalsy()
     expect(faucetSupplies("Demo tUSDM")).toBe(true)
-    expect(walletFunds("1a004c4b40").get("lovelace")).toBe(5000000n)
+    const session={getBalance:async()=>value,getUtxos:async()=>["828082401a004c4b40","8280a2004001"+value]}
+    expect((await availableFunds(session)).get("lovelace")).toBe(17000000n)
+    session.getUtxos=async()=>["8280a2004001"+value]
+    expect((await availableFunds(session)).get("lovelace")).toBe(12000000n)
+    expect((await availableFunds({getUtxos:async()=>[]})).size).toBe(0)
   })
   it("shows one flexible deposit, a separate fee and verification details below the main facts",()=>{
     const view=transactionReview({action:"join",choices:["early","late"],quantity:1},{terms},draft,stamp)
