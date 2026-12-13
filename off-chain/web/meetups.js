@@ -20,38 +20,43 @@ export function meetupProgress(p) {
 
 }
 
-export function meetupDetails(p,connected,{esc,stamp,inviteControls,contract}) {
-  const t=p.terms,open=p.phase==="open",remaining=t.capacity-p.seats
+export function meetupDetails(p,connected,{esc,stamp,inviteControls}) {
+  const t=p.terms, currency=meetupCurrency(t), open=p.phase==="open"
+  const remaining=t.capacity-p.seats, seatsOpen=open && remaining>0, sponsorOpen=open && p.sponsors<10
   const host=connected?.addr.slice(2,58)===p.hostKey
   const entries=p.entries.filter(e=>e.address===connected?.bech32)
   const closed=["cancelled","returned","confirmed"].includes(p.phase)
-  const canSponsor=open && p.sponsors<10
-  const status=p.phase==="confirmed"?"The host received the payout and handles the venue booking and any later refunds.":
-    ["cancelled","returned"].includes(p.phase)?"The closing transaction returned every contribution to its original wallet.":
-    p.phase==="returnable"?"The deadline passed. Any funded wallet can return everyone’s contributions in one transaction.":
-    "The host can cancel before payout and return everyone’s funds in one transaction. Pledge earns 1% only if the host confirms."
+  const seats=n=>n+" "+(n===1?"seat":"seats")
+  const goal=t.threshold==="attendance"?seats(t.target):t.target+" "+currency
+  const status=open?(p.qualifies?(t.threshold==="attendance"?"Minimum met":"Funding goal met"):t.threshold==="attendance"?seats(t.target-p.seats)+" to reach minimum":(t.target-p.gross/1e6)+" "+currency+" to reach goal"):phases[p.phase]
+  const refund=p.phase==="confirmed"?"The host received the payout and handles the booking and any later refunds.":
+    ["cancelled","returned"].includes(p.phase)?"All contributions were returned to their original wallets.":
+    p.phase==="returnable"?"The deadline passed. Anyone can start the refund for all contributors.":
+    "If the host cancels or the goal is missed, contributions can be refunded in full. Pledge takes 1% when the host confirms."
+  const mySeats=entries.reduce((total,entry)=>total+entry.seats,0)
   return `<section class="plan meetup-detail" data-parent="${p.hash}">
-    <p class="location">${esc(t.place)} · ${stamp(t.early)} · ${t.price} ${meetupCurrency(t)} per seat</p>
-    ${meetupProgress(p)}
-    <p>Registration closes ${stamp(t.closes)}. The host has until ${stamp(t.confirmBy)} to confirm.</p>
-    ${open && ["tUSDM","tUSDCx"].includes(t.currency)?'<p>This Meetup requires issuer '+t.currency+'. The faucet supplies demo tokens.</p>':""}
-    ${meetupCurrency(t)!=="tADA" && !closed?'<p>Each contribution includes 2 refundable tADA.</p>':""}
-    ${entries.length?`<p class="my-deposit"><b>Your pledge · ${entries.reduce((s,e)=>s+e.amount,0)/1e6} ${meetupCurrency(t)}</b><span>${entries.reduce((s,e)=>s+e.seats,0)} seats · ${closed?phases[p.phase]:"Held for this Meetup"}</span></p>`:""}
-    ${open && remaining>0?`<form class="meetup-contribution" data-contribution="seats"><label>${entries.length?"Additional seats":"Seats for your party"}
-      <select name="quantity">${Array.from({length:remaining},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("")}</select></label>
-      <button class="primary" type="submit">Review seat pledge</button><div class="contribution-funds"><small data-funds aria-live="polite"></small><button hidden class="quiet" type="button" data-action="affordable-seats"></button><button hidden class="text-link" type="button" data-action="faucet">Get test funds</button></div></form>`:""}
-    ${canSponsor?`<details class="meetup-sponsor"><summary>Support without attending</summary><form class="meetup-contribution" data-contribution="sponsor">
-      <label>Support in ${meetupCurrency(t)}<input name="support" type="number" min="5" max="10000" step="1" value="10" required></label>
-      <button type="submit" class="secondary">Review sponsorship</button><div class="contribution-funds"><small data-funds aria-live="polite"></small><button hidden class="text-link" type="button" data-action="faucet">Get test funds</button></div></form><p>Sponsorship helps fund the Meetup and reserves no seats.</p></details>`:""}
-    <p>${status}</p>
+    <p class="event-meta">${esc(t.place)} · ${stamp(t.early)}</p>
+    <div class="pledge-overview"><strong>${t.price} ${currency} <small>/ seat</small></strong><span>${open?(remaining?seats(remaining)+" available":"All seats reserved")+" · ":""}${status}</span></div>
+    ${entries.length?`<p class="my-deposit"><b>Your pledge · ${entries.reduce((sum,e)=>sum+e.amount,0)/1e6} ${currency}</b><span>${mySeats?seats(mySeats):"Sponsorship"} · ${closed?phases[p.phase]:"Held for this Meetup"}</span></p>`:""}
+    ${seatsOpen || sponsorOpen?`<form class="meetup-contribution" data-contribution="${seatsOpen?"seats":"sponsor"}">
+      ${seatsOpen && sponsorOpen?`<fieldset class="contribution-mode"><legend class="visually-hidden">Pledge type</legend>
+        <label><input type="radio" name="mode" value="seats" checked><span>Reserve seats</span></label>
+        <label><input type="radio" name="mode" value="sponsor"><span>Sponsor only</span></label></fieldset>`:""}
+      ${seatsOpen?`<label class="amount-field">${entries.length?"Additional seats":"Seats for your party"}<select name="quantity">${Array.from({length:remaining},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("")}</select></label>`:""}
+      ${sponsorOpen?`<label class="amount-field"${seatsOpen?" hidden":""}>Sponsorship in ${currency}<input name="support" type="number" min="5" max="10000" step="1" value="10" required ${seatsOpen?"disabled":""}></label>`:""}
+      <div class="contribution-funds"><small data-funds aria-live="polite"></small><button hidden class="quiet" type="button" data-action="affordable-seats"></button></div>
+      <button class="primary" type="submit">Review and Pledge</button></form>`:""}
     ${host&&p.phase==="confirmable"?'<button class="primary" data-action="meetupConfirm">Review host payout</button>':""}
     ${host&&p.stateRef?'<button class="secondary" data-action="meetupCancel">Cancel Meetup &amp; refund everyone</button>':""}
     ${p.phase==="returnable"?'<button class="primary" data-action="meetupReturn">Review everyone’s refunds</button>':""}
-    ${!connected && !closed?'<button class="quiet" data-action="wallet">Connect wallet</button>':""}
-    <a class="text-link" href="https://preprod.cardanoscan.io/transaction/${p.receipt??p.hash}" target="_blank" rel="noreferrer">${p.receipt?"View closing receipt":"View Meetup launch"} ↗</a>
-    ${contract?`<a class="text-link" href="https://preprod.cardanoscan.io/address/${esc(contract)}" target="_blank" rel="noreferrer">Meetup contract ↗</a>`:""}
-    <button class="quiet refresh-availability" data-action="refresh">Refresh availability</button>
-    ${open?inviteControls(p):""}</section>`
+    <details class="pledge-terms"><summary>Event details &amp; refunds</summary>
+      <dl><dt>Goal</dt><dd>${goal}</dd><dt>Pledged</dt><dd>${seats(p.seats)} of ${t.capacity} · ${p.gross/1e6} ${currency}</dd>
+      <dt>Registration closes</dt><dd>${stamp(t.closes)}</dd><dt>Host confirms by</dt><dd>${stamp(t.confirmBy)}</dd></dl>
+      <p>${refund}</p>${currency!=="tADA"?'<p>Each contribution includes 2 refundable tADA.</p>':""}
+      ${["tUSDM","tUSDCx"].includes(currency)?`<p>This event accepts issuer ${currency}.</p>`:""}
+      ${closed && /^[a-f0-9]{64}$/.test(p.receipt??"")?`<p><a class="text-link" href="https://preprod.cardanoscan.io/transaction/${p.receipt}" target="_blank" rel="noopener noreferrer">View ${p.phase==="confirmed"?"payout":"refund"} receipt ↗</a></p>`:""}
+      <button class="quiet refresh-availability" data-action="refresh">Refresh availability</button></details>
+    ${inviteControls(p)}</section>`
 }
 
 export function updateMeetupForm(form, resetCapacity=false) {

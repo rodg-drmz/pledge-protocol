@@ -37,28 +37,12 @@ export async function availableFunds(session) {
 export function contributionCost(currency,amount,balances,seatPrice) {
   const token=tokenUnits[currency],unit=token??"lovelace"
   const cost=BigInt(amount)*1000000n
-  const parts=[`Pledge ${amount} ${currency}`+(token?" + 2 refundable tADA":"")]
-  let shortage,affordableSeats
-  if(balances){
-    const balance=balances.get(unit)??0n
-    parts.push(`Available in wallet ${formatToken(String(balance))} ${currency}`)
-    if(seatPrice){
-      affordableSeats=Number(balance/(BigInt(seatPrice)*1000000n))
-      if(token && affordableSeats*seatPrice<amount && affordableSeats>0){
-        parts.push(`Your tokens cover ${affordableSeats} ${affordableSeats===1?"seat":"seats"}`)
-      }
-    }
-    if(balance<cost){
-      shortage=currency
-      parts.push(`You need ${formatToken(String(cost-balance))} more ${currency}.`)
-    }else if(token && (balances.get("lovelace")??0n)<returnAda){
-      shortage="tADA"
-      parts.push("Add tADA for the refundable deposit and fees.")
-    }else{
-      parts.push("Fees and available inputs checked at review.")
-    }
-  }
-  return {text:parts.join(" · "),shortage,affordableSeats}
+  const total=amount+" "+currency+(token?" + 2 refundable tADA":"")
+  if(!balances)return {total,text:""}
+  const balance=balances.get(unit)??0n
+  const affordableSeats=seatPrice?Number(balance/(BigInt(seatPrice)*1000000n)):undefined
+  const available=formatToken(String(balance))+" "+currency+" available"
+  if(balance<cost)return {total,text:available+" · "+formatToken(String(cost-balance))+" more needed"+(token?"":" before fees"),shortage:currency,affordableSeats}
+  if(token && (balances.get("lovelace")??0n)<returnAda)return {total,text:"More tADA needed for the refundable deposit and fees.",shortage:"tADA",affordableSeats}
+  return {total,text:available,affordableSeats}
 }
-
-export const faucetSupplies=currency=>currency==="tADA" || currency?.startsWith("Demo ")

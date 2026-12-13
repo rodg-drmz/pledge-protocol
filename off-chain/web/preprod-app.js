@@ -1,10 +1,10 @@
 import {transactionReview,renderTransactionReview} from "./review.js"
-import {availableFunds,contributionCost,faucetSupplies} from "./contribution-funds.js"
+import {availableFunds,contributionCost} from "./contribution-funds.js"
 import {meetupCurrency,tokenUnits,isStableCurrency} from "../src/meetup-currency.ts"
 import {meetupTemplate,isMeetup,meetupDetails,meetupProgress,updateMeetupForm,updateMeetupSchedule} from "./meetups.js"
 import {defaultCapacity, minCapacity, maxCapacity} from "../src/match.ts"
 import {sessionPayout} from "../src/plans.ts"
-import {acceptsContribution,featuredOrder,preprodOutcomes} from "./catalog.js"
+import {testerMeetup,acceptsContribution,featuredOrder,preprodOutcomes} from "./catalog.js"
 import {drawInviteQr,invitePoster} from "./invite-qr.js"
 import {setupFaucet} from "./faucet.js"
 import {initExamples, selectExample} from "./examples.js"
@@ -180,7 +180,16 @@ function progressRows(p,full=false) {
   </div>`
 }
 
-function card(p,featured=false) {
+function exampleReferences(p,label) {
+  const currency=meetupCurrency(p.terms)
+  const contract=ledger?.meetupEscrows?.[currency] ?? (currency==="tADA"?ledger?.meetupEscrow:currency==="tUSDM"?ledger?.usdmEscrow:null)
+  const explorer="https://preprod.cardanoscan.io"
+  return `<details class="example-references"><summary>${esc(label)}</summary><div>
+    <a href="${explorer}/transaction/${esc(p.hash)}" target="_blank" rel="noopener noreferrer">View Meetup launch ↗</a>
+    ${contract?`<a href="${explorer}/address/${esc(contract)}" target="_blank" rel="noopener noreferrer">Meetup contract ↗</a>`:""}</div></details>`
+}
+
+function card(p,featured=false,references="") {
   const {title, category, place, price, early, late}=p.terms
   const dateText=isMeetup(p)?(p.template?"Choose one Meetup date":stamp(early)):p.template?"Choose two session times":day(early)+(day(early)===day(late)?"":" / "+day(late))
   const id=p.id??p.hash
@@ -194,7 +203,7 @@ function card(p,featured=false) {
     <div class="info"><div class="row"><h3><button data-open="${id}">${esc(p.label??title)}</button></h3><strong>${price} <small>${meetupCurrency(p.terms)} / seat</small></strong></div>
     <p>${icon("pin")}${esc(place)}</p><p>${icon("calendar")}${dateText}</p>
     ${p.template?'<div class="foot">'+icon("group")+'Host this activity'+icon("arrow")+'</div>':progressRows(p)+`<div class="view-sessions"><button class="invite-action" data-open="${id}">${viewLabel} ${icon("arrow")}</button>${receipt}</div>`}
-    </div></article>`
+    ${references}</div></article>`
 }
 function render() {
   const view=tab(), q=$(".search input").value.trim().toLowerCase(), sort=$(".sort select").value
@@ -211,8 +220,10 @@ function render() {
   document.title=titles[view]+" · Pledge"
   if (guide) {
     const outcomes=preprodOutcomes(ledger?.meetups??[])
-    $("#outcome-list").innerHTML=outcomes.map(p=>card(p)).join("")
-    $("#preprod-outcomes").hidden=!outcomes.length
+    $("#outcome-list").innerHTML=outcomes.map(p=>card(p,false,exampleReferences(p,"On-chain details"))).join("")
+    const tester=(ledger?.meetups??[]).find(p=>p.hash===testerMeetup)
+    $("#tester-references").innerHTML=tester?exampleReferences(tester,tester.terms.title):""
+    $("#preprod-outcomes").hidden=!outcomes.length && !tester
   }
   if (guide || protection) return
   const browsing=view==="discover"
@@ -247,15 +258,28 @@ function detail(title,body,cover="") {
 }
 function inviteControls(pledge) {
   const url=new URL("/pledge/invite/"+pledge.hash,ledger?.shareOrigin||location.origin)
-  const local=["localhost","127.0.0.1","[::1]"].includes(url.hostname)
-  return `<section class="invite" aria-label="Invite guests">
-    <div class="invite-actions"><button type="button" class="secondary" data-action="invite-options" aria-controls="invite-links" aria-expanded="false">Share invite</button>
-      ${local?"":'<button type="button" class="quiet" data-action="show-qr" aria-haspopup="dialog">Show QR</button>'}</div>
-    <div id="invite-links" hidden>
-      ${local?"<p>This link opens on this device. Use a public Pledge URL to invite others.</p>":""}
-      <div class="invite-link"><input readonly aria-label="Pledge invite link" value="${esc(url.href)}"><button type="button" class="quiet" data-action="copy-invite">Copy link</button></div>
-      ${!local && navigator.share?'<button type="button" class="quiet" data-action="share-invite">Share to an app…</button>':""}
-    </div></section>`
+  return `<div class="invite"><button type="button" class="quiet" data-action="open-share" data-url="${esc(url.href)}" aria-haspopup="dialog">Share invite</button></div>`
+}
+
+function openShare(url,title) {
+  const dialog=$("#invite-qr"), canvas=dialog.querySelector("canvas"), download=$("#qr-download")
+  const local=["localhost","127.0.0.1","[::1]"].includes(new URL(url).hostname)
+  $("#qr-title").textContent=title
+  $("#qr-link").value=url
+  $("#qr-help").textContent=local?"This local invite opens only on this device.":"Scan to open this pledge."
+  dialog.querySelector('[data-action="share-invite"]').hidden=local || !navigator.share
+  canvas.hidden=download.hidden=local
+  if(!local){
+    try {
+      drawInviteQr(canvas,url)
+      download.href=invitePoster(canvas,title).toDataURL("image/png")
+      download.download="pledge-"+new URL(url).pathname.split("/").at(-1).slice(0,12)+".png"
+    }catch{
+      canvas.hidden=download.hidden=true
+      $("#qr-help").textContent="Copy the invite link below."
+    }
+  }
+  show("invite-qr")
 }
 async function openInvite() {
   const hash=location.hash
@@ -303,7 +327,7 @@ function viewPlan(p) {
     return
   }
   if (isMeetup(p)) {
-    detail(t.title,meetupDetails(p,connected,{esc,stamp,inviteControls,contract:ledger?.meetupEscrows?.[meetupCurrency(t)]??(t.currency==="tUSDM"?ledger?.usdmEscrow:ledger?.meetupEscrow)}),cover)
+    detail(t.title,meetupDetails(p,connected,{esc,stamp,inviteControls}),cover)
     refreshContributionFunds()
     return
   }
@@ -323,8 +347,8 @@ function viewPlan(p) {
     ...previous.map(s=>depositRow(s,s.outcome==="refund"?"Returned to your wallet":s.session?"Paid for the "+s.session+" session":"Deposit spent · outcome unverified",s.receipt))
   ].join("")
   const retired=!p.partySeats
-  const policy=retired?`<div class="recovery-panel"><h3>Archived pledge</h3><p>Registration is closed. The original terms and transaction receipts are available below.</p></div>`:
-    `<details><summary>Host payout and 1% fee</summary><p>${payoutCopy(t.price,capacity)}</p></details>`
+  const policy=retired?`<div class="recovery-panel"><h3>Archived pledge</h3><p>Registration is closed. Original recovery terms apply.</p></div>`:
+    `<p>${payoutCopy(t.price,capacity)}</p>`
   detail(t.title,`<section class="plan" data-parent="${p.hash}">${where}
     <p class="booking-rule"><b>Flexible dates · ${capacity} seats per session</b> · Pledging ${p.expired?"closed":"closes"} ${stamp(t.closes)}.</p>
     ${recoveryPanel(p,connected)}${depositState}
@@ -335,15 +359,13 @@ function viewPlan(p) {
       <div class="time-options">${choices.map(choice=>`<label><input type="radio" name="availability" value="${choice}"><span>${choiceLabel[choice]}${choice==="either"?"":`<small>${stamp(t[choice])}</small>`}</span></label>`).join("")}</div>
       </fieldset>
       <p class="choice-summary" aria-live="polite">Choose your availability to review one ${t.price} tADA deposit.</p>
-      <div class="contribution-funds"><small data-flexible-funds aria-live="polite"></small><button type="button" class="text-link" data-action="faucet" hidden>Get test funds</button></div>
-      <button class="primary" data-action="join" disabled>${connected?"Review "+t.price+" tADA deposit":"Connect wallet to join"}</button>`:""}
+      <div class="contribution-funds"><small data-flexible-funds aria-live="polite"></small></div>
+      <button class="primary" data-action="join" disabled>Review and Pledge</button>`:""}
     ${progressRows(p,true)}
-    <p class="close-time">${p.expired?"Each owner can now sign to recover an unspent deposit.":"A full session can pay the host before the deadline. This flexible-date pledge has no early cancellation. Once booking closes, guests can recover unused deposits and the host can recover unused reserves."} The host handles the venue reservation separately.</p>
-    ${policy}
-    <button class="quiet refresh-availability" data-action="refresh">Refresh availability</button>
-    <details><summary>On-chain references</summary><a class="text-link" href="https://preprod.cardanoscan.io/transaction/${p.hash}" target="_blank" rel="noopener noreferrer">View the pledge on Cardanoscan ↗</a><p>Host wallet · ${esc(p.venue)}</p>${p.slots.map(s=>`<p>${sessionName[s.slot]} · ${s.ref}</p>`).join("")}
-      ${p.seats.map(s=>`<p>${seatLabel(s.quantity??1)} · ${choiceLabel[choiceOf(s.choices)]} · ${s.ref}</p>`).join("")}</details>
-    ${!retired && !p.expired && allowed.length?inviteControls(p):""}</section>`, cover)
+    <details class="pledge-terms"><summary>Pledge details &amp; refunds</summary>
+      <p>${p.expired?"Owners can recover unused deposits and reserves.":"A full session can pay the host before booking closes. After the deadline you can recover unused seats."} The host handles the booking.</p>
+      ${policy}<button class="quiet refresh-availability" data-action="refresh">Refresh availability</button></details>
+    ${!retired?inviteControls(p):""}</section>`, cover)
   refreshContributionFunds()
 }
 
@@ -351,13 +373,17 @@ const detailBalances=new WeakMap()
 function displayContributionFunds(form) {
   const plan=form.closest(".plan"), p=activities().find(p=>p.hash===plan.dataset.parent)
   if(!p)return
-  const amount=form.elements.quantity?Number(form.elements.quantity.value)*p.terms.price:Number(form.elements.support.value)
-  const valid=Number.isSafeInteger(amount) && amount>0
+  const seats=(form.elements.mode?.value ?? form.dataset.contribution)==="seats"
+  form.dataset.contribution=seats?"seats":"sponsor"
+  for(const [field,active] of [[form.elements.quantity,seats],[form.elements.support,!seats]]){
+    if(field){field.disabled=!active; field.closest("label").hidden=!active}
+  }
+  const amount=seats?Number(form.elements.quantity.value)*p.terms.price:Number(form.elements.support.value)
+  const valid=Number.isSafeInteger(amount) && amount>0 && (seats || form.elements.support.validity.valid)
   const currency=meetupCurrency(p.terms)
-  const cost=valid?contributionCost(currency,amount,detailBalances.get(plan),form.elements.quantity?p.terms.price:undefined):{text:""}
-  form.querySelector("[data-funds]").textContent=cost.text
+  const cost=valid?contributionCost(currency,amount,detailBalances.get(plan),seats?p.terms.price:undefined):{}
+  form.querySelector("[data-funds]").textContent=valid?[cost.total,cost.text].filter(Boolean).join(" · "):""
   form.querySelector('[type="submit"]').disabled=!valid || !!cost.shortage
-  form.querySelector('[data-action="faucet"]').hidden=!faucetSupplies(cost.shortage)
   const fewer=form.querySelector('[data-action="affordable-seats"]')
   if(fewer){
     fewer.hidden=!(cost.shortage===currency && cost.affordableSeats>0)
@@ -405,19 +431,17 @@ function updateChoice(plan) {
   if(funds){
     const cost=contributionCost("tADA",total,funds)
     plan.querySelector("[data-flexible-funds]").textContent=cost.text
-    plan.querySelector('.contribution-funds [data-action="faucet"]').hidden=!cost.shortage
     if(cost.shortage)button.disabled=true
   }
-  button.textContent=connected?`Review ${total} tADA deposit`:"Connect wallet to join"
+  button.textContent="Review and Pledge"
   const when=choice==="either"?"either time":choice?"the "+choice+" session":"your selected time"
-  const seats=seatLabel(quantity)
-  const rule=quantity===1?`Your deposit covers one seat at ${when}.`:together?
-    `All ${quantity} seats must fit in the same session. Your whole deposit pays out or you can reclaim it after the deadline.`:
-    "Each seat can be matched separately. You can reclaim any unused seats after the deadline."
+  const rule=quantity===1?`One seat at ${when}.`:together?
+    "All seats stay together.":
+    "Seats can fill separate sessions."
   const blocked=!plan.querySelector("input[name=availability]:enabled")
   plan.querySelector(".choice-summary").textContent=blocked?
     "No session has room for that many seats together. Choose fewer seats or allow separate assignments.":
-    `${seats} × ${p.terms.price} tADA = ${total} tADA. ${rule}`
+    `${total} tADA · ${rule}`
 
 }
 
@@ -559,6 +583,7 @@ function redrawPlan() {
   const choice=plan.querySelector("[name=availability]:checked")?.value
   const quantity=plan.querySelector("[name=quantity]")?.value
   const together=plan.querySelector("[name=together]")?.checked
+  const mode=plan.querySelector("[name=mode]:checked")?.value
   const support=plan.querySelector("[name=support]")?.value
   const p=activities().find(p=>p.hash===plan.dataset.parent)
   if (!p) { $("#detail").close(); return }
@@ -566,6 +591,8 @@ function redrawPlan() {
   if(isMeetup(p)) {
     const newQuantity=$("#detail [name=quantity]")
     if(newQuantity && quantity && [...newQuantity.options].some(o=>o.value===quantity))newQuantity.value=quantity
+    const newMode=[...$("#detail").querySelectorAll("[name=mode]")].find(r=>r.value===mode)
+    if(newMode)newMode.checked=true
     const newSupport=$("#detail [name=support]")
     if(newSupport && support)newSupport.value=support
     $("#detail").querySelectorAll("[data-contribution]").forEach(displayContributionFunds)
@@ -701,7 +728,7 @@ async function prepare(data) {
   const utxos=await account.session.getUtxos()
   checkCurrentWallet(account)
   if(["meetupJoin","join"].includes(data.action) && !utxos?.length){
-    const error=Error("Your wallet has no spendable Preprod inputs yet. Get test funds, then refresh your wallet.")
+    const error=Error("This wallet has no available Preprod funds.")
     error.fundingCurrency="tADA"
     throw error
   }
@@ -841,7 +868,6 @@ function start() {
       } catch(error) {
         if(!error.fundingCurrency || !form.isConnected)throw error
         form.querySelector("[data-funds]").textContent=error.message
-        form.querySelector('[data-action="faucet"]').hidden=!faucetSupplies(error.fundingCurrency)
       }
     })
   })
@@ -876,28 +902,11 @@ function start() {
     }
     if (action==="claim-funds") return faucet.claim()
     if (action==="retry-invite") return openInvite()
-    if (action==="invite-options") {
-      const links=$("#invite-links")
-      links.hidden=!links.hidden
-      b.setAttribute("aria-expanded",String(!links.hidden))
-      return
-    }
-    if (action==="show-qr") {
-      const url=b.closest(".invite").querySelector("input").value
-      const canvas=$("#invite-qr canvas"), download=$("#qr-download")
-      try {
-        drawInviteQr(canvas,url)
-        download.href=invitePoster(canvas,$("#detail-title").textContent).toDataURL("image/png")
-        download.download="pledge-"+new URL(url).pathname.split("/").at(-1).slice(0,12)+".png"
-        $("#qr-title").textContent=$("#detail-title").textContent
-        show("invite-qr")
-      } catch { message("Couldn’t display the QR code. Use Copy link to share this invite.") }
-      return
-    }
+    if (action==="open-share") return openShare(b.dataset.url,$("#detail-title").textContent)
     if (action==="copy-invite" || action==="share-invite") {
-      const input=b.closest(".invite").querySelector("input")
+      const input=$("#qr-link")
       if (action==="share-invite") {
-        const title=$("#detail-title").textContent
+        const title=$("#qr-title").textContent
         try { await navigator.share({title,text:`Join me for ${title}. See the event details and pledge your support.`,url:input.value}); return }
         catch (error) { if (error.name==="AbortError") return }
       }
@@ -941,7 +950,6 @@ function start() {
         }catch(error){
           if(action!=="join" || !error.fundingCurrency || !plan?.isConnected)throw error
           plan.querySelector("[data-flexible-funds]").textContent=error.message
-          plan.querySelector('.contribution-funds [data-action="faucet"]').hidden=!faucetSupplies(error.fundingCurrency)
         }
       })
     }

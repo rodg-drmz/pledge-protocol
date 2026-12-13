@@ -1,6 +1,6 @@
 import {isMeetup} from "./meetups.js"
 
-const testerMeetup="c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2"
+export const testerMeetup="c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2"
 const northPark="de6a076cd7ff8ce9826875cfb6e413e9c184f4110217ade1d5c1a5cb58b4cf27"
 
 export function acceptsContribution(p,now=Date.now()) {

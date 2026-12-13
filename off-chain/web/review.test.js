@@ -1,7 +1,7 @@
 import {describe,it,expect} from "vitest"
 import {transactionReview,renderTransactionReview} from "./review.js"
-import {meetupProgress} from "./meetups.js"
-import {availableFunds,contributionCost,faucetSupplies} from "./contribution-funds.js"
+import {meetupDetails,meetupProgress} from "./meetups.js"
+import {availableFunds,contributionCost} from "./contribution-funds.js"
 import {tokenUnits} from "../src/meetup-currency.ts"
 
 const terms={title:"Pottery Workshop",price:12,closes:500,early:1000,late:2000}
@@ -16,8 +16,6 @@ describe("Guest transaction review",()=>{
     expect(contributionCost("Demo tUSDM",20,balances,10)).toMatchObject({affordableSeats:1,shortage:"Demo tUSDM"})
     expect(contributionCost("Demo tUSDM",10,balances,10).shortage).toBeUndefined()
     expect(contributionCost("tUSDM",10,balances,10)).toMatchObject({affordableSeats:0,shortage:"tUSDM"})
-    expect(faucetSupplies("tUSDM")).toBeFalsy()
-    expect(faucetSupplies("Demo tUSDM")).toBe(true)
     const session={getBalance:async()=>value,getUtxos:async()=>["828082401a004c4b40","8280a2004001"+value]}
     expect((await availableFunds(session)).get("lovelace")).toBe(17000000n)
     session.getUtxos=async()=>["8280a2004001"+value]
@@ -43,6 +41,21 @@ describe("Guest transaction review",()=>{
       expect(view.total[1]).toBe(amount+" Demo tUSDM + 2 tADA")
       expect(view.rows).toContainEqual(["Collateral if the script fails","0.3 tADA"])
     }
+  })
+  it("keeps one pledge action for seats and sponsorship and supports a full Meetup",()=>{
+    const event={terms:{...terms,target:2,capacity:4,threshold:"attendance"},phase:"open",seats:1,sponsors:0,entries:[],gross:10000000}
+    const render=p=>meetupDetails(p,undefined,{esc:String,stamp,inviteControls:()=>"<button>Share invite</button>"})
+    const html=render(event)
+    expect(html.match(/Review and Pledge/g)).toHaveLength(1)
+    expect(html).toContain('value="sponsor"')
+    expect(html).not.toMatch(/Get test funds|View Meetup launch|Meetup contract/)
+    const full=render({...event,seats:4})
+    expect(full).toContain('data-contribution="sponsor"')
+    expect(full).not.toContain('name="quantity"')
+    expect(render({...event,sponsors:10})).not.toContain('name="support"')
+    const closed=render({...event,phase:"cancelled",receipt:"b".repeat(64)})
+    expect(closed).toContain("View refund receipt")
+    expect(closed).not.toContain('data-contribution')
   })
   it("distinguishes minimum attendance from remaining places and handles funding goals and closure",()=>{
     const p={terms:{...terms,target:4,threshold:"attendance",capacity:30,currency:"Demo tUSDM"},gross:40000000,seats:4,qualifies:true,phase:"open"}

@@ -18,7 +18,7 @@ For a loopback preview that shares the hosted pilot’s invites, availability an
 
 - [Join the DRMZ Tester Meetup](https://pledge-preprod-production.up.railway.app/pledge/invite/c50b533c186e9c8df366cfb06695a3cd1996a127354cd285911be4116665d9e2). Get the starter pack from **How it Works → Get test funds**, then open the invite and review one seat at 10 Demo tUSDM and 2 refundable tADA. Registration closes December 19, 2026 at 5 p.m. Pacific.
 - [Try Sunset Sailing without a wallet](https://pledge-preprod-production.up.railway.app/pledge/#sailing-example). Compare two single pledges with a couple who need the same sailing.
-- [Discover or host a Preprod pledge](https://pledge-preprod-production.up.railway.app/pledge/#discover). Open a live invite to review its terms. Choose **Share invite** to send its link, or **Show QR** to display or download a PNG for a slide or flyer. **Host from a template** opens an editable draft.
+- [Discover or host a Preprod pledge](https://pledge-preprod-production.up.railway.app/pledge/#discover). Open a live invite to review its terms. Choose **Share invite** to show the QR code, copy the link or download a PNG for a slide or flyer. **Host from a template** opens an editable draft.
 - [Check the contract, Settings and receipts](https://pledge-preprod-production.up.railway.app/pledge/protection).
 
 On the hosted site, guests use their own CIP-30 wallet in a compatible browser, set it to Cardano Preprod, and fund it with [the Pledge starter pack](https://pledge-preprod-production.up.railway.app/pledge/#faucet). The hosted coordinator supplies Demeter access. Allow for a network fee and separate ADA-only collateral when spending from a contract.
